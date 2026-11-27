@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 type DiscoveryItem = {
@@ -55,6 +55,17 @@ export default function App() {
   useEffect(() => {
     void loadFavourites();
   }, []);
+
+  useEffect(() => {
+    if (!selectedItem) return;
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelectedItem(null);
+      return true;
+    });
+
+    return () => subscription.remove();
+  }, [selectedItem]);
 
   async function toggleFavourite(id: string) {
     if (!loaded || writeInProgress.current) return;
