@@ -1,51 +1,50 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { loadTeam, type Team } from './features/teams/api';
+import { useCatalog } from './features/teams/useCatalog';
 
-type DiscoveryItem = {
-  id: string;
-  title: string;
-  summary: string;
-  description: string;
-};
-
-const previewItems: DiscoveryItem[] = [
-  {
-    id: 'preview-1',
-    title: 'Sample entry one',
-    summary: 'Preview a result in the discovery list.',
-    description: 'The detail screen shows the full information for the selected result.',
-  },
-  {
-    id: 'preview-2',
-    title: 'Sample entry two',
-    summary: 'Open a different result to preview its details.',
-    description: 'List and detail screens share the same item model.',
-  },
-];
-
-const favouritesKey = 'discovery:favourites';
+const favouritesKey = 'discovery:saved-teams:v1';
 const tabs = ['Discover', 'Favourites'] as const;
 
+function TeamBadge({ team, offline }: { team: Team; offline: boolean }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={styles.badge} accessible={false}>
+      {!offline && team.badgeUrl && !failed ? (
+        <Image source={{ uri: team.badgeUrl }} style={styles.badgeImage} onError={() => setFailed(true)} />
+      ) : (
+        <Text style={styles.link}>{team.title.slice(0, 2).toUpperCase()}</Text>
+      )}
+    </View>
+  );
+}
+
 export default function App() {
-  const [selectedItem, setSelectedItem] = useState<DiscoveryItem | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<Team | null>(null);
   const [tab, setTab] = useState<(typeof tabs)[number]>('Discover');
-  const [favouriteIds, setFavouriteIds] = useState<string[]>([]);
+  const [favourites, setFavourites] = useState<Team[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [storageError, setStorageError] = useState('');
   const writeInProgress = useRef(false);
+  const catalog = useCatalog();
+  const selectedItem = detail?.id === selectedId
+    ? detail
+    : catalog.teams.find((team) => team.id === selectedId)
+      ?? favourites.find((team) => team.id === selectedId);
 
   async function loadFavourites() {
     setStorageError('');
     try {
       const stored = await AsyncStorage.getItem(favouritesKey);
-      const ids: unknown = stored === null ? [] : JSON.parse(stored);
-      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+      const teams: unknown = stored === null ? [] : JSON.parse(stored);
+      if (!Array.isArray(teams) || teams.some((team) => typeof team?.id !== 'string')) {
         throw new Error('Invalid favourites data');
       }
-      setFavouriteIds(ids);
+      setFavourites(teams);
       setLoaded(true);
     } catch {
       setStorageError('Could not load your favourites.');
@@ -57,29 +56,42 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!selectedItem) return;
+    if (!selectedId) return;
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSelectedItem(null);
+      setSelectedId(null);
       return true;
     });
 
     return () => subscription.remove();
-  }, [selectedItem]);
+  }, [selectedId]);
 
-  async function toggleFavourite(id: string) {
+  useEffect(() => {
+    if (!selectedId || catalog.offline) return;
+    const controller = new AbortController();
+    void loadTeam(selectedId, controller.signal)
+      .then((team) => {
+        if (!controller.signal.aborted && team) setDetail(team);
+      })
+      .catch(() => {
+        // The catalog and favourites already contain a usable offline snapshot.
+      });
+    return () => controller.abort();
+  }, [selectedId, catalog.offline]);
+
+  async function toggleFavourite(item: Team) {
     if (!loaded || writeInProgress.current) return;
 
     writeInProgress.current = true;
     setSaving(true);
     setStorageError('');
-    const nextIds = favouriteIds.includes(id)
-      ? favouriteIds.filter((savedId) => savedId !== id)
-      : [...favouriteIds, id];
+    const next = favourites.some((team) => team.id === item.id)
+      ? favourites.filter((team) => team.id !== item.id)
+      : [...favourites, item];
 
     try {
-      await AsyncStorage.setItem(favouritesKey, JSON.stringify(nextIds));
-      setFavouriteIds(nextIds);
+      await AsyncStorage.setItem(favouritesKey, JSON.stringify(next));
+      setFavourites(next);
     } catch {
       setStorageError('Could not update your favourites. Try again.');
     } finally {
@@ -88,8 +100,8 @@ export default function App() {
     }
   }
 
-  function favouriteButton(item: DiscoveryItem, compact = false) {
-    const saved = favouriteIds.includes(item.id);
+  function favouriteButton(item: Team, compact = false) {
+    const saved = favourites.some((team) => team.id === item.id);
     const action = saved ? 'Remove from favourites' : 'Add to favourites';
     return (
       <Pressable
@@ -97,7 +109,7 @@ export default function App() {
         accessibilityLabel={`${action}: ${item.title}`}
         accessibilityState={{ disabled: !loaded || saving, selected: saved }}
         disabled={!loaded || saving}
-        onPress={() => void toggleFavourite(item.id)}
+        onPress={() => void toggleFavourite(item)}
         style={[styles.favourite, (!loaded || saving) && styles.pressed]}
       >
         <Text style={styles.link}>{compact ? (saved ? '\u2665' : '\u2661') : action}</Text>
@@ -105,13 +117,19 @@ export default function App() {
     );
   }
 
-  const items = tab === 'Discover'
-    ? previewItems
-    : previewItems.filter((item) => favouriteIds.includes(item.id));
+  const items = tab === 'Discover' ? catalog.teams : favourites;
+  const catalogMessage = catalog.loading ? 'Loading clubs…'
+    : catalog.offline ? 'Connect to the internet to load clubs for the first time.'
+    : catalog.error ? '' : 'No clubs found.';
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.screen}>
+        {catalog.offline && (
+          <View style={styles.notice}>
+            <Text accessibilityRole="alert" style={styles.body}>Offline · Showing saved data</Text>
+          </View>
+        )}
         {storageError ? (
           <View style={styles.notice}>
             <Text accessibilityRole="alert" style={styles.body}>{storageError}</Text>
@@ -122,51 +140,76 @@ export default function App() {
             )}
           </View>
         ) : null}
-        {selectedItem ? (
+        {selectedId ? (
           <ScrollView contentContainerStyle={styles.content}>
             <Pressable
               accessibilityRole="button"
-              onPress={() => setSelectedItem(null)}
+              onPress={() => setSelectedId(null)}
               style={styles.back}
             >
               <Text style={styles.link}>Back to {tab}</Text>
             </Pressable>
-            <Text accessibilityRole="header" style={styles.heading}>{selectedItem.title}</Text>
-            <Text style={styles.body}>{selectedItem.description}</Text>
-            {favouriteButton(selectedItem)}
+            {selectedItem ? (
+              <>
+                <TeamBadge key={selectedItem.id} team={selectedItem} offline={catalog.offline} />
+                <Text accessibilityRole="header" style={styles.heading}>{selectedItem.title}</Text>
+                <Text style={styles.body}>{selectedItem.summary}</Text>
+                <Text style={styles.body}>{selectedItem.description}</Text>
+                {favouriteButton(selectedItem)}
+              </>
+            ) : <Text style={styles.body}>Club details are unavailable.</Text>}
           </ScrollView>
         ) : (
           <FlatList
             contentContainerStyle={styles.content}
             data={items}
-            extraData={[favouriteIds, loaded, saving]}
+            extraData={[favourites, loaded, saving]}
             keyExtractor={(item) => item.id}
             ListHeaderComponent={
-              <View style={styles.header}>
-                <Text accessibilityRole="header" style={styles.headerTitle}>{tab}</Text>
+              <View>
+                <View style={styles.header}>
+                  <Text accessibilityRole="header" style={styles.headerTitle}>{tab}</Text>
+                  {tab === 'Discover' && <Text style={styles.activeLabel}>English Premier League</Text>}
+                </View>
+                {tab === 'Discover' && !catalog.offline && catalog.error ? (
+                  <View style={styles.notice}>
+                    <Text accessibilityRole="alert" style={styles.body}>{catalog.error}</Text>
+                    <Pressable accessibilityRole="button" onPress={catalog.retry} style={styles.back}>
+                      <Text style={styles.link}>Try again</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             }
-            ListEmptyComponent={storageError ? null : (
+            ListEmptyComponent={(
               <Text style={styles.body}>
-                {loaded ? 'Save items from Discover to find them here.' : 'Loading favourites…'}
+                {tab === 'Discover' ? catalogMessage
+                  : loaded ? 'Save clubs from Discover to find them here.'
+                  : storageError ? '' : 'Loading favourites…'}
               </Text>
             )}
             renderItem={({ item }) => (
               <View style={styles.card}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setSelectedItem(item)}
+                  onPress={() => {
+                    setDetail(null);
+                    setSelectedId(item.id);
+                  }}
                   style={({ pressed }) => [styles.item, pressed && styles.pressed]}
                 >
-                  <Text style={styles.title}>{item.title}</Text>
-                  <Text style={styles.body}>{item.summary}</Text>
+                  <TeamBadge team={item} offline={catalog.offline} />
+                  <View style={styles.itemText}>
+                    <Text style={styles.title}>{item.title}</Text>
+                    <Text style={styles.body}>{item.summary}</Text>
+                  </View>
                 </Pressable>
                 {favouriteButton(item, true)}
               </View>
             )}
           />
         )}
-        {!selectedItem && (
+        {!selectedId && (
           <View style={styles.tabs} accessibilityRole="tablist">
             {tabs.map((name) => (
               <Pressable
@@ -193,7 +236,10 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 36, fontWeight: '700', color: '#FFFFFF' },
   heading: { fontSize: 36, fontWeight: '700', color: '#25231C', marginBottom: 12 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFCF5', borderRadius: 16, padding: 16, gap: 12 },
-  item: { flex: 1, gap: 8 },
+  item: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  itemText: { flex: 1, gap: 4 },
+  badge: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#EEE4D0', alignItems: 'center', justifyContent: 'center' },
+  badgeImage: { width: 32, height: 32, resizeMode: 'contain' },
   favourite: { alignSelf: 'flex-start', justifyContent: 'center', alignItems: 'center', minWidth: 44, minHeight: 44, paddingHorizontal: 12, backgroundColor: '#EEE4D0', borderRadius: 12 },
   notice: { paddingHorizontal: 24, paddingTop: 12 },
   tabs: { flexDirection: 'row', gap: 12, padding: 16, borderTopWidth: 1, borderTopColor: '#E5DAC6' },
