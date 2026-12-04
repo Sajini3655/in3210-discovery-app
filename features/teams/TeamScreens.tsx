@@ -75,7 +75,7 @@ export function TeamList({ saved, offline, refresh, open }: {
           ) : null}
         </View>
       }
-      ListEmptyComponent={empty ? <Text style={styles.body}>{empty}</Text> : null}
+      ListEmptyComponent={empty ? <Text style={styles.body}>{empty}</Text> : undefined}
       renderItem={({ item }) => (
         <View style={styles.card}>
           <Pressable accessibilityRole="button" onPress={() => open(item.id)}
@@ -104,11 +104,10 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
   useEffect(() => {
     if (offline) return;
     const controller = new AbortController();
-    setError(false);
     void loadTeam(id, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
+      setError(!result);
       if (result) setDetail(result);
-      else setError(true);
     }).catch(() => {
       if (!controller.signal.aborted) setError(true);
     });
@@ -131,7 +130,10 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
         </Text>
       )}
       {!offline && error && (
-        <Pressable accessibilityRole="button" onPress={() => setAttempt((value) => value + 1)} style={styles.button}>
+        <Pressable accessibilityRole="button" onPress={() => {
+          setError(false);
+          setAttempt((value) => value + 1);
+        }} style={styles.button}>
           <Text style={styles.link}>Retry club details</Text>
         </Pressable>
       )}

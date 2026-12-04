@@ -14,7 +14,21 @@ npm test
 npm start
 ```
 
-Use a device or emulator with an Expo client compatible with SDK 54.
+This branch uses Expo SDK 58. Use Node.js 22.13 or later and
+an Expo Go build that supports SDK 58.
+
+### iPhone with Expo Go
+
+Sign in to the same Expo account in Expo Go on your iPhone and in the
+CLI on your PC. Connect both devices to the same Wi-Fi, then run:
+
+```powershell
+npx expo login
+npm run iphone
+```
+
+Scan the development server's QR with the iPhone Camera app and select
+the Expo Go prompt. The `main` branch targets SDK 54 for existing test setups.
 
 ## Current scope
 
