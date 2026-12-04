@@ -15,6 +15,7 @@ npm start
 ```
 
 Use a device or emulator with an Expo client compatible with SDK 54.
+For an iPhone with Expo Go SDK 58, use the [SDK 58 branch](https://github.com/Sajini3655/in3210-discovery-app/tree/iphone-sdk58).
 
 ## Current scope
 
@@ -56,3 +57,16 @@ the browser preview locally, run `npm run web`.
 
 The Jest tests cover ID-based removal and preservation of catalog and
 favourites data when a network or storage operation fails.
+
+## Screenshots
+
+These screenshots show the running browser preview at a phone-sized viewport.
+The Offline screenshot uses a simulated offline signal in the browser.
+
+| Sign in | Discover | Club details |
+| --- | --- | --- |
+| <img src="docs/screenshots/sign-in.jpg" alt="Sign-in form" width="230"> | <img src="docs/screenshots/discover.jpg" alt="Premier League club catalogue" width="230"> | <img src="docs/screenshots/details.jpg" alt="Arsenal club details" width="230"> |
+
+| Favourites | Offline |
+| --- | --- |
+| <img src="docs/screenshots/favourites.jpg" alt="Arsenal saved in Favourites" width="230"> | <img src="docs/screenshots/offline.jpg" alt="Offline banner above the saved club catalogue" width="230"> |

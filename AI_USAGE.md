@@ -13,3 +13,7 @@ navigation, and tests.
   list. During the offline-first implementation, this changed to storing
   independent club snapshots so a saved club remains available when the
   API list changes or the device is offline.
+- The first setup used Expo SDK 54. My iPhone reported that its Expo Go
+  supported SDK 58, so I used Copilot to help update the local project
+  and align the Expo and React Native dependencies. I verified the change
+  by opening the project on my iPhone and checking the offline banner.
