@@ -9,6 +9,8 @@ From this folder, run:
 ```powershell
 npm install
 npm run typecheck
+npm run lint
+npm test
 npm start
 ```
 
@@ -22,8 +24,8 @@ details, or use the heart button to save it to Favourites.
 
 The last successful list and independent snapshots of saved clubs are kept
 in AsyncStorage. Expo Network drives the offline banner and triggers a
-catalog refresh when connectivity returns. Club initials stand in for
-remote badges when offline.
+catalog refresh when connectivity returns. A Feather shield stands in
+for remote badges when offline.
 
 To check offline behaviour on a device, load Discover online and save a
 club. Turn on airplane mode, restart the app, and check the banner, the
@@ -39,5 +41,18 @@ Expo SecureStore keeps the mobile session in Keychain or Keystore. Browser
 sessions live in memory and require sign-in again after a reload. To open
 the browser preview locally, run `npm run web`.
 
-Typed navigation, Redux Toolkit, and the assignment's lint and test
-checks are still to be added.
+## Architecture
+
+- `App.tsx` provides the typed React Navigation stack and bottom tabs.
+- `features/auth` holds the sign-in and registration screen and session storage.
+- `features/teams` contains API requests, team screens, and Redux state and thunks.
+- `store.ts` exposes the typed Redux hooks. `theme.ts` defines colours, typography and spacing.
+
+## Key decisions
+
+- Redux Toolkit thunks coordinate API and AsyncStorage calls. The reducer keeps the last successful list visible when a refresh fails and applies favourite changes only after storage succeeds.
+- The details route receives a team ID. It requests current details and uses the cached club or saved snapshot while offline.
+- Favourites are stored independently of the last catalog response so a club remains saved when it falls out of that list.
+
+The Jest tests cover ID-based removal and preservation of catalog and
+favourites data when a network or storage operation fails.

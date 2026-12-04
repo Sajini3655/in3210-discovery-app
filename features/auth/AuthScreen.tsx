@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { register, signIn, type Session } from './session';
 
 export function AuthScreen({ onSignIn }: { onSignIn: (session: Session) => void }) {
@@ -85,11 +86,11 @@ export function AuthScreen({ onSignIn }: { onSignIn: (session: Session) => void 
 }
 
 const styles = StyleSheet.create({
-  form: { alignSelf: 'center', width: '100%', maxWidth: 460, padding: 24, gap: 16, flexGrow: 1, justifyContent: 'center' },
-  heading: { color: '#25231C', fontSize: 36, fontWeight: '700' },
-  body: { color: '#514837', fontSize: 16, lineHeight: 24 },
-  input: { borderWidth: 1, borderColor: '#79633E', backgroundColor: '#FFFCF5', borderRadius: 12, padding: 12, minHeight: 48, color: '#25231C' },
-  primary: { backgroundColor: '#79633E', borderRadius: 12, minHeight: 48, justifyContent: 'center', alignItems: 'center', padding: 12 },
-  primaryText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
-  secondary: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
+  form: { alignSelf: 'center', width: '100%', maxWidth: 460, padding: spacing.xl, gap: spacing.lg, flexGrow: 1, justifyContent: 'center' },
+  heading: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700' },
+  body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 24 },
+  input: { borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface, borderRadius: 12, padding: spacing.md, minHeight: touchTarget, color: colors.text },
+  primary: { backgroundColor: colors.accent, borderRadius: 12, minHeight: touchTarget, justifyContent: 'center', alignItems: 'center', padding: spacing.md },
+  primaryText: { color: colors.onAccent, fontWeight: '700', fontSize: fontSize.body },
+  secondary: { minHeight: touchTarget, justifyContent: 'center', alignItems: 'center' },
 });
