@@ -30,5 +30,14 @@ club. Turn on airplane mode, restart the app, and check the banner, the
 cached list, and the saved club's details. Restore connectivity and check
 that the banner disappears and Discover refreshes.
 
-Authentication, typed navigation, Redux Toolkit, and the assignment's
-lint and test checks are still to be added.
+Select **Fill in demo credentials** on the sign-in screen to try the
+DummyJSON demo account. Registration uses DummyJSON's simulated user
+endpoint. The service does not keep newly registered accounts, so use a
+pre-existing demo account for sign-in.
+
+Expo SecureStore keeps the mobile session in Keychain or Keystore. Browser
+sessions live in memory and require sign-in again after a reload. To open
+the browser preview locally, run `npm run web`.
+
+Typed navigation, Redux Toolkit, and the assignment's lint and test
+checks are still to be added.

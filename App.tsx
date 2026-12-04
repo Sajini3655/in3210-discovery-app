@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AuthScreen } from './features/auth/AuthScreen';
+import { clearSession, restoreSession, type Session } from './features/auth/session';
 import { loadTeam, type Team } from './features/teams/api';
 import { useCatalog } from './features/teams/useCatalog';
 
@@ -22,6 +24,65 @@ function TeamBadge({ team, offline }: { team: Team; offline: boolean }) {
 }
 
 export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [sessionError, setSessionError] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void restoreSession().then((restored) => {
+      if (active) setSession(restored);
+    }).catch(() => {
+      if (!active) return;
+      setSessionError('Could not restore your session. Please sign in again.');
+      setSession(null);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const timeout = setTimeout(() => {
+      setSession(null);
+      setSessionError('Your session expired. Please sign in again.');
+    }, Math.max(0, session.expiresAt - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [session]);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSessionError('');
+    try {
+      await clearSession();
+      setSession(null);
+    } catch {
+      setSessionError('Could not sign out. Try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.screen}>
+        {sessionError ? <Text accessibilityRole="alert" style={[styles.notice, styles.body]}>{sessionError}</Text> : null}
+        {session === undefined ? <Text style={[styles.notice, styles.body]}>Restoring session…</Text>
+          : session === null ? <AuthScreen onSignIn={(nextSession) => {
+            setSessionError('');
+            setSession(nextSession);
+          }} />
+          : <DiscoveryScreen name={session.name} signingOut={signingOut} onSignOut={() => void signOut()} />}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+function DiscoveryScreen({ name, onSignOut, signingOut }: {
+  name: string;
+  onSignOut: () => void;
+  signingOut: boolean;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<Team | null>(null);
   const [tab, setTab] = useState<(typeof tabs)[number]>('Discover');
@@ -123,8 +184,13 @@ export default function App() {
     : catalog.error ? '' : 'No clubs found.';
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.screen}>
+    <View style={styles.screen}>
+        <View style={styles.account}>
+          <Text numberOfLines={1} style={[styles.body, styles.accountName]}>Hi, {name}</Text>
+          <Pressable accessibilityRole="button" disabled={signingOut} onPress={onSignOut} style={styles.back}>
+            <Text style={styles.link}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
+          </Pressable>
+        </View>
         {catalog.offline && (
           <View style={styles.notice}>
             <Text accessibilityRole="alert" style={styles.body}>Offline · Showing saved data</Text>
@@ -224,13 +290,14 @@ export default function App() {
             ))}
           </View>
         )}
-      </SafeAreaView>
-    </SafeAreaProvider>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F8F4EA' },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 24 },
+  accountName: { flex: 1 },
   content: { padding: 24, gap: 16 },
   header: { backgroundColor: '#79633E', borderRadius: 16, padding: 20 },
   headerTitle: { fontSize: 36, fontWeight: '700', color: '#FFFFFF' },

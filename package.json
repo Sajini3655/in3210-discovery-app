@@ -5,15 +5,20 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
+    "web": "expo start --web --localhost --port 18891",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~6.1.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~54.0.38",
     "expo-network": "~8.0.8",
+    "expo-secure-store": "~15.0.8",
     "react": "19.1.0",
+    "react-dom": "^19.1.0",
     "react-native": "0.81.5",
-    "react-native-safe-area-context": "~5.6.0"
+    "react-native-safe-area-context": "~5.6.0",
+    "react-native-web": "^0.21.4"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
