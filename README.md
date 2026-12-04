@@ -14,8 +14,10 @@ npm test
 npm start
 ```
 
-Use a device or emulator with an Expo client compatible with SDK 54.
-For an iPhone with Expo Go SDK 58, use the [SDK 58 branch](https://github.com/Sajini3655/in3210-discovery-app/tree/iphone-sdk58).
+Use Node.js 22.13 or later and Expo Go for SDK 58. For a physical iPhone,
+sign in to the same Expo account in Expo Go and in the CLI with
+`npx expo login` before starting the server. Keep your computer and phone
+on the same Wi-Fi network and scan the terminal QR code.
 
 ## Current scope
 

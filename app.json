@@ -1,6 +1,10 @@
 {
   "expo": {
     "name": "Discovery App",
-    "slug": "discovery-app"
+    "slug": "discovery-app",
+    "plugins": [
+      "expo-font",
+      "expo-secure-store"
+    ]
   }
 }
