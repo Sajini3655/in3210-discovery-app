@@ -16,6 +16,9 @@ test('groups cached fixtures once per match with home and away clubs in the righ
   const saved = JSON.parse(JSON.stringify(clubs)) as Team[];
   expect(groupLeagueMatches(saved).get(date)?.map(({ home, away, match }) => [home.id, away.id, match.score]))
     .toEqual([['3', '4', undefined], ['1', '2', [2, 1]]]);
+  expect(groupLeagueMatches(saved, '1').get(date)?.map(({ home, away }) => [home.id, away.id])).toEqual([['1', '2']]);
+  expect(groupLeagueMatches(saved, '2').get(date)?.map(({ home, away }) => [home.id, away.id])).toEqual([['1', '2']]);
+  expect(groupLeagueMatches(saved, 'missing').size).toBe(0);
 });
 
 test('starts on today, then the next fixture date, then the final available date', () => {

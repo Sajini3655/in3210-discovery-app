@@ -27,16 +27,16 @@ The in-app club facts support stadium and location search and founding-year
 sorting, including offline. Opening a club fetches its fuller profile from
 TheSportsDB. The heart button saves the club to Favourites.
 
-Each club profile has a Match centre with up to three upcoming Premier League
-fixtures and five recent results. The app uses the OpenFootball fixtures
-and checks TheSportsDB for newer results and kickoff changes in nearby
-matchdays. It saves fixtures and scores with the catalogue for offline
-viewing after the first successful refresh. Kickoff times are shown in UK time.
-
 The Matchday tab brings the whole league schedule into one date selector.
 It opens on today or the next matchday, displays kickoff times or full-time
-scores, and can filter to matches involving saved clubs. It uses the same
-cached schedule as the club Match centre.
+scores, and can filter to matches involving saved clubs. From a club profile,
+**Fixtures & results** opens Matchday on that club's schedule. **Show all
+clubs** clears the filter.
+
+The app uses OpenFootball fixtures and checks TheSportsDB for newer results
+and kickoff changes in nearby matchdays. It saves fixtures and scores with the
+catalogue for offline viewing after the first successful refresh. Kickoff
+times are shown in UK time.
 
 The Table tab uses [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
 for all 20 clubs' positions, points and goal difference. Last-five form
@@ -46,8 +46,8 @@ the locally saved club IDs. After a successful sync the table is saved for
 offline use and shows the snapshot timestamp.
 
 The last successful list, its refresh time, and independent snapshots of saved
-clubs are kept in AsyncStorage. Match centre shows when the match data was last
-updated. Expo Network drives the offline banner and triggers a
+clubs are kept in AsyncStorage. Matchday shows when the schedule was saved
+while offline. Expo Network drives the offline banner and triggers a
 catalogue refresh when connectivity returns. A Feather shield stands in
 for remote badges when offline.
 

@@ -3,14 +3,14 @@ import type { ClubMatch } from './matches';
 
 export type LeagueMatch = { home: Team; away: Team; match: ClubMatch };
 
-export function groupLeagueMatches(catalog: Team[]): Map<string, LeagueMatch[]> {
+export function groupLeagueMatches(catalog: Team[], clubId?: string): Map<string, LeagueMatch[]> {
   const clubs = new Map(catalog.map((club) => [club.title, club]));
   const dates = new Map<string, LeagueMatch[]>();
   for (const home of catalog) {
     for (const match of home.matches ?? []) {
       if (!match.home) continue;
       const away = clubs.get(match.opponent);
-      if (!away) continue;
+      if (!away || (clubId && home.id !== clubId && away.id !== clubId)) continue;
       const group = dates.get(match.date) ?? [];
       group.push({ home, away, match });
       dates.set(match.date, group);

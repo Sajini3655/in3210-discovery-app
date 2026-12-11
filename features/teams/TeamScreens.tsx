@@ -5,7 +5,6 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { loadTeam, type Team } from './api';
 import { filterAndSortClubs, type ClubSort } from './catalog';
-import { leagueToday, selectClubMatches, type ClubMatch } from './matches';
 import { saveFavourite } from './state';
 
 export function TeamBadge({ team, offline, large, compact }: {
@@ -150,13 +149,14 @@ export function TeamList({ saved, offline, refresh, open }: {
   );
 }
 
-export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
+export function TeamDetails({ id, offline, openMatches }: {
+  id: string; offline: boolean; openMatches: (clubId: string) => void;
+}) {
   const [detail, setDetail] = useState<Team | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const catalogClub = useAppSelector(({ teams }) => teams.catalog.find((team) => team.id === id));
   const favourite = useAppSelector(({ teams }) => teams.favourites.find((team) => team.id === id));
-  const updatedAt = useAppSelector(({ teams }) => teams.updatedAt);
   const matches = catalogClub?.matches ?? favourite?.matches;
   const profile = detail ?? catalogClub ?? favourite;
   const team = profile && { ...profile, matches };
@@ -184,7 +184,12 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
             {!!team.nickname && <Text style={styles.heroCopy}>{team.nickname}</Text>}
           </View>
           <FavouriteButton team={team} />
-          <MatchCentre matches={matches} offline={offline} updatedAt={catalogClub?.matches ? updatedAt : null} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`View fixtures and results for ${team.title}`}
+            onPress={() => openMatches(id)} style={({ pressed }) => [styles.matchLink, pressed && styles.pressed]}>
+            <Feather name="calendar" size={19} color={colors.accent} />
+            <Text style={[styles.link, styles.itemText]}>Fixtures &amp; results</Text>
+            <Feather name="chevron-right" size={19} color={colors.accent} />
+          </Pressable>
           <View style={styles.profile}>
             <ClubFact icon="flag" label="Home ground" value={team.summary} />
             {!!team.location && <ClubFact icon="map-pin" label="Location" value={team.location} />}
@@ -207,60 +212,6 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
         </Pressable>
       )}
     </ScrollView>
-  );
-}
-
-const matchDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-function MatchCentre({ matches, offline, updatedAt }: {
-  matches?: ClubMatch[]; offline: boolean; updatedAt: number | null;
-}) {
-  const { upcoming, recent } = selectClubMatches(matches ?? [], leagueToday());
-  return (
-    <View style={styles.profile}>
-      <Text accessibilityRole="header" style={styles.title}>Match centre</Text>
-      {!matches ? (
-        <Text style={styles.body}>
-          {offline ? 'Connect to download fixtures and results for offline use.' : 'Refresh Discover to load fixtures and results.'}
-        </Text>
-      ) : (
-        <>
-          {(offline || updatedAt !== null) && (
-            <Text style={styles.meta}>
-              {offline ? 'Saved match data' : 'Matches updated'}
-              {updatedAt === null ? '' : ` · ${new Date(updatedAt).toLocaleString()}`}
-            </Text>
-          )}
-          <MatchGroup title="Next fixtures" matches={upcoming} empty="No upcoming fixtures listed." />
-          <MatchGroup title="Recent results" matches={recent} empty="No completed matches listed." />
-        </>
-      )}
-    </View>
-  );
-}
-
-function MatchGroup({ title, matches, empty }: { title: string; matches: ClubMatch[]; empty: string }) {
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.link}>{title}</Text>
-      {matches.length === 0 && <Text style={styles.body}>{empty}</Text>}
-      {matches.map(({ opponent, home, date, time, score }) => {
-        const outcome = score && (score[0] === score[1] ? 'Draw' : score[0] > score[1] ? 'Win' : 'Loss');
-        return (
-          <View key={`${date}-${opponent}-${home}`} style={styles.matchRow}>
-            <View style={styles.itemText}>
-              <Text style={styles.title}>{opponent}</Text>
-              <Text style={styles.meta}>
-                {home ? 'Home' : 'Away'} · {matchDate.format(new Date(`${date}T00:00:00Z`))}
-              </Text>
-            </View>
-            <Text style={styles.link} accessibilityLabel={score ? `${outcome}, ${score[0]} to ${score[1]}` : undefined}>
-              {score ? `${outcome} ${score[0]}–${score[1]}` : time ? `${time} UK` : 'Time TBC'}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
   );
 }
 
@@ -302,7 +253,8 @@ const styles = StyleSheet.create({
   empty: { backgroundColor: colors.surface, padding: spacing.xl, borderRadius: 16, gap: spacing.sm },
   profile: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, gap: spacing.md },
   fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  matchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  matchLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget,
+    paddingHorizontal: spacing.lg, backgroundColor: colors.tint, borderRadius: 10 },
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
   body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 24 },
   link: { color: colors.accent, fontSize: fontSize.body, fontWeight: '600' },

@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { readClubMatches, retainKnownScores, selectClubMatches } from './matches';
+import { readClubMatches, retainKnownScores } from './matches';
 import { readCatalogSnapshot } from './state';
 
 test('keeps away scores in club order and reads matches from an offline catalogue', () => {
@@ -15,10 +15,9 @@ test('keeps away scores in club order and reads matches from an offline catalogu
     catalog: [{ id: '133610', title: 'Chelsea', summary: 'Stamford Bridge', description: '', matches }],
     updatedAt: 123,
   }));
-  const { upcoming, recent } = selectClubMatches(cached.catalog[0].matches ?? [], '2026-12-11');
-  expect(upcoming.map(({ date, time }) => [date, time])).toEqual([
-    ['2026-12-12', '15:00'], ['2026-12-20', '20:00'],
-  ]);
+  const saved = cached.catalog[0].matches ?? [];
+  expect(saved).toEqual(matches);
+  const recent = saved.filter(({ score }) => score);
   expect(recent.map(({ home, opponent, score }) => [home, opponent, score])).toEqual([
     [false, 'Arsenal', [3, 1]], [true, 'Arsenal', [0, 0]],
   ]);

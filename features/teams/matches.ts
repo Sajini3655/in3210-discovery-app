@@ -39,15 +39,6 @@ export function readClubMatches(
   });
 }
 
-export function selectClubMatches(matches: ClubMatch[], today: string) {
-  const ordered = [...matches].sort((left, right) =>
-    left.date.localeCompare(right.date) || (left.time ?? '').localeCompare(right.time ?? ''));
-  return {
-    upcoming: ordered.filter((match) => !match.score && match.date >= today).slice(0, 3),
-    recent: ordered.filter((match) => match.score && match.date <= today).reverse().slice(0, 5),
-  };
-}
-
 export function retainKnownScores(matches: ClubMatch[], cached: ClubMatch[] = []): ClubMatch[] {
   const key = ({ date, opponent, home }: ClubMatch) => `${date}|${opponent}|${home}`;
   const scores = new Map(cached.filter((match) => match.score).map((match) => [key(match), match]));

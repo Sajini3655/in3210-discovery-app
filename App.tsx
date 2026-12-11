@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNetworkState } from 'expo-network';
 import { useEffect, useState } from 'react';
@@ -19,11 +19,11 @@ import { colors, fontSize, spacing, touchTarget } from './theme';
 
 type RootRoutes = {
   SignIn: undefined;
-  ClubTabs: undefined;
+  ClubTabs: NavigatorScreenParams<TabRoutes> | undefined;
   Details: { teamId: string };
 };
 
-type TabRoutes = { Discover: undefined; Matchday: undefined; Table: undefined; Favourites: undefined };
+type TabRoutes = { Discover: undefined; Matchday: { clubId?: string } | undefined; Table: undefined; Favourites: undefined };
 const Stack = createNativeStackNavigator<RootRoutes>();
 const Tabs = createBottomTabNavigator<TabRoutes>();
 const tabIcons = { Discover: 'compass', Matchday: 'calendar', Table: 'list', Favourites: 'heart' } as const;
@@ -154,7 +154,10 @@ function AppNavigation() {
                     )}
                   </Stack.Screen>
                   <Stack.Screen name="Details" options={{ title: 'Club details' }}>
-                    {({ route }) => <TeamDetails key={route.params.teamId} id={route.params.teamId} offline={offline} />}
+                    {({ route, navigation }) => (
+                      <TeamDetails key={route.params.teamId} id={route.params.teamId} offline={offline}
+                        openMatches={(clubId) => navigation.popTo('ClubTabs', { screen: 'Matchday', params: { clubId } })} />
+                    )}
                   </Stack.Screen>
                 </>
               ) : (
@@ -192,7 +195,11 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
         {() => <TeamList offline={offline} open={open} refresh={refresh} />}
       </Tabs.Screen>
       <Tabs.Screen name="Matchday">
-        {() => <MatchdayScreen offline={offline} open={open} refresh={refresh} />}
+        {({ route, navigation: tabNavigation }) => (
+          <MatchdayScreen key={route.params?.clubId ?? 'league'} clubId={route.params?.clubId}
+            clearClub={() => tabNavigation.setParams({ clubId: undefined })}
+            offline={offline} open={open} refresh={refresh} />
+        )}
       </Tabs.Screen>
       <Tabs.Screen name="Table">
         {() => <StandingsScreen offline={offline} open={open} refresh={refreshTable} />}
