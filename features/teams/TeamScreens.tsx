@@ -53,7 +53,7 @@ export function TeamList({ saved, offline, refresh, open }: {
   refresh: () => void;
   open: (id: string) => void;
 }) {
-  const { catalog, favourites, cacheReady, favouritesReady, refreshing, catalogError, favouritesError, updatedAt } =
+  const { catalog, favourites, cacheReady, favouritesReady, refreshing, catalogError, favouritesError } =
     useAppSelector((state) => state.teams);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ClubSort>('name');
@@ -77,25 +77,19 @@ export function TeamList({ saved, offline, refresh, open }: {
       ListHeaderComponent={
         <View style={styles.section}>
           <View style={styles.hero}>
-            {!saved && (
+            {saved ? (
+              <View style={styles.heroBody}>
+                <Text accessibilityRole="header" style={styles.headerTitle}>Favourites</Text>
+                <Text style={styles.heroCopy}>
+                  {favourites.length} saved {favourites.length === 1 ? 'club' : 'clubs'}
+                </Text>
+              </View>
+            ) : (
               <View style={styles.heroPhotoFrame}>
                 <Image source={stadiumPhoto} resizeMode="cover" style={styles.heroPhoto} accessible={false} />
                 <Text style={styles.photoCaption}>Emirates Stadium</Text>
               </View>
             )}
-            <View style={styles.heroBody}>
-              {!saved && <Text style={styles.kicker}>ENGLISH PREMIER LEAGUE</Text>}
-              <Text accessibilityRole="header" style={styles.headerTitle}>{saved ? 'Favourites' : 'Discover'}</Text>
-              <Text style={styles.heroCopy}>
-                {saved ? `${favourites.length} saved ${favourites.length === 1 ? 'club' : 'clubs'}`
-                  : `${catalog.length} clubs to explore`}
-              </Text>
-              {!saved && updatedAt !== null && (
-                <Text style={styles.heroMeta}>
-                  {offline ? 'Cached' : 'Updated'} {new Date(updatedAt).toLocaleString()}
-                </Text>
-              )}
-            </View>
           </View>
           {source.length > 0 && (
             <View style={styles.controls}>
@@ -309,8 +303,6 @@ const styles = StyleSheet.create({
     color: colors.onAccent, backgroundColor: colors.pitch, fontSize: 12 },
   heroBody: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, gap: spacing.xs },
   heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
-  heroMeta: { color: colors.onPitchMuted, fontSize: 13 },
-  kicker: { color: colors.onPitchMuted, fontSize: 11, letterSpacing: 1.5, fontWeight: '700', flexShrink: 1 },
   pitchCircle: { position: 'absolute', width: 190, height: 190, borderWidth: 1, borderColor: '#69583C', borderRadius: 95, right: -55, top: -52 },
   controls: { gap: spacing.sm, paddingTop: spacing.sm },
   search: { minHeight: touchTarget, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md },
