@@ -21,12 +21,11 @@ on the same Wi-Fi network and scan the terminal QR code.
 
 ## Current scope
 
-Index 234204R maps to Sports and the offline-first twist. Discover loads
-Premier League clubs from TheSportsDB's public V1 API. Tap a club to open its
-details, or use the heart button to save it to Favourites. Search either
-tab by club, ground, or location and sort by name or founding year. Search
-uses the saved or cached data when offline. Club profiles show location
-and founding year when TheSportsDB supplies them.
+Index 234204R maps to Sports and the offline-first twist. Discover derives
+all 20 clubs from the free [OpenFootball 2026–27 Premier League fixture feed](https://github.com/openfootball/football.json/blob/master/2026-27/en.1.json).
+The in-app club facts support stadium and location search and founding-year
+sorting, including offline. Opening a club fetches its fuller profile from
+TheSportsDB. The heart button saves the club to Favourites.
 
 The last successful list, its refresh time, and independent snapshots of saved
 clubs are kept in AsyncStorage. Discover shows when the catalogue was last
