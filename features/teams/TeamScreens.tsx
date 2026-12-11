@@ -6,16 +6,19 @@ import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { loadTeam, type Team } from './api';
 import { filterAndSortClubs, type ClubSort } from './catalog';
 import { leagueToday, selectClubMatches, type ClubMatch } from './matches';
+import { groupLeagueMatches, type LeagueMatch } from './matchday';
 import { saveFavourite } from './state';
 
-function TeamBadge({ team, offline, large }: { team: Team; offline: boolean; large?: boolean }) {
+export function TeamBadge({ team, offline, large, compact }: {
+  team: Team; offline: boolean; large?: boolean; compact?: boolean;
+}) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = team.badgeUrl;
   return (
-    <View style={[styles.badge, large && styles.largeBadge]} accessible={false}>
+    <View style={[styles.badge, large && styles.largeBadge, compact && styles.compactBadge]} accessible={false}>
       {!offline && url && failedUrl !== url
-        ? <Image source={{ uri: url }} style={[styles.badgeImage, large && styles.largeBadgeImage]} onError={() => setFailedUrl(url)} />
-        : <Feather name="shield" size={large ? 34 : 22} color={colors.accent} />}
+        ? <Image source={{ uri: url }} style={[styles.badgeImage, large && styles.largeBadgeImage, compact && styles.compactBadgeImage]} onError={() => setFailedUrl(url)} />
+        : <Feather name="shield" size={large ? 34 : compact ? 15 : 22} color={colors.accent} />}
     </View>
   );
 }
@@ -151,22 +154,17 @@ export function TeamList({ saved, offline, refresh, open }: {
   );
 }
 
-type FeaturedMatch = { home: Team; away: Team; match: ClubMatch };
-
-function selectNextFixture(catalog: Team[], today: string): FeaturedMatch | undefined {
-  const clubByName = new Map(catalog.map((club) => [club.title, club]));
-  const fixtures = catalog.flatMap((home) => (home.matches ?? []).flatMap((match) => {
-    if (!match.home || match.score || match.date < today) return [];
-    const away = clubByName.get(match.opponent);
-    return away ? [{ home, away, match }] : [];
-  }));
-  return fixtures.sort((a, b) => a.match.date.localeCompare(b.match.date)
-    || (a.match.time ?? '99:99').localeCompare(b.match.time ?? '99:99')
-    || a.home.title.localeCompare(b.home.title))[0];
+function selectNextFixture(catalog: Team[], today: string): LeagueMatch | undefined {
+  const groups = groupLeagueMatches(catalog);
+  for (const day of [...groups.keys()].sort()) {
+    if (day < today) continue;
+    const fixture = groups.get(day)?.find(({ match }) => !match.score);
+    if (fixture) return fixture;
+  }
 }
 
 function FeaturedFixture({ fixture: { home, away, match }, offline, open }: {
-  fixture: FeaturedMatch; offline: boolean; open: (id: string) => void;
+  fixture: LeagueMatch; offline: boolean; open: (id: string) => void;
 }) {
   return (
     <View style={styles.fixture}>
@@ -366,6 +364,8 @@ const styles = StyleSheet.create({
   badgeImage: { width: 32, height: 32, resizeMode: 'contain' },
   largeBadge: { width: 74, height: 74, borderRadius: 16 },
   largeBadgeImage: { width: 54, height: 54 },
+  compactBadge: { width: 30, height: 30 },
+  compactBadgeImage: { width: 24, height: 24 },
   button: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', minHeight: touchTarget, minWidth: touchTarget, paddingHorizontal: spacing.md, borderRadius: 12, backgroundColor: colors.tint },
   rowAction: { alignItems: 'center', justifyContent: 'center', minHeight: touchTarget, minWidth: touchTarget, borderRadius: 8 },
   saved: { backgroundColor: colors.accent },

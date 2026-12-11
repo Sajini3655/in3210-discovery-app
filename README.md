@@ -1,6 +1,6 @@
 # Discovery App
 
-IN3210 Assignment 2 starter for index 234204R.
+IN3210 Assignment 2 for index 234204R.
 
 ## Run locally
 
@@ -36,6 +36,11 @@ viewing after the first successful refresh. Kickoff times are shown in UK time.
 Discover shows the next Premier League fixture above the club directory.
 Tap either club crest or name to open its profile and Match centre.
 
+The Matchday tab brings the whole league schedule into one date selector.
+It opens on today or the next matchday, displays kickoff times or full-time
+scores, and can filter to matches involving saved clubs. It uses the same
+cached schedule as Discover and Match centre.
+
 The Table tab uses [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
 for all 20 clubs' positions, points and goal difference. Last-five form
 comes from the [Open Matchday results feed](https://github.com/oladeeayo/open-matchday)
@@ -44,15 +49,15 @@ the locally saved club IDs. After a successful sync the table is saved for
 offline use and shows the snapshot timestamp.
 
 The last successful list, its refresh time, and independent snapshots of saved
-clubs are kept in AsyncStorage. Discover shows when the catalogue was last
+clubs are kept in AsyncStorage. Match centre shows when the match data was last
 updated. Expo Network drives the offline banner and triggers a
-catalog refresh when connectivity returns. A Feather shield stands in
+catalogue refresh when connectivity returns. A Feather shield stands in
 for remote badges when offline.
 
-To check offline behaviour on a device, load Discover online and save a
-club. Turn on airplane mode, restart the app, and check the banner, the
-cached list, and the saved club's details. Restore connectivity and check
-that the banner disappears and Discover refreshes.
+To check offline behaviour on a device, load Discover and Table online and
+save a club. Turn on airplane mode and reopen the app. Check the banner,
+the saved club's details, the Matchday schedule and the highlighted league
+table row. Reconnect to refresh the data.
 
 Select **Fill in demo credentials** on the sign-in screen to try the
 DummyJSON demo account. Registration uses DummyJSON's simulated user

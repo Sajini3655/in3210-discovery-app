@@ -11,6 +11,7 @@ import { AuthScreen } from './features/auth/AuthScreen';
 import { clearSession, restoreSession, type Session } from './features/auth/session';
 import { StandingsScreen } from './features/standings/StandingsScreen';
 import { refreshStandings, restoreStandings } from './features/standings/state';
+import { MatchdayScreen } from './features/teams/MatchdayScreen';
 import { TeamDetails, TeamList } from './features/teams/TeamScreens';
 import { refreshCatalog, restoreCatalog, restoreFavourites } from './features/teams/state';
 import { store, useAppDispatch, useAppSelector } from './store';
@@ -22,10 +23,10 @@ type RootRoutes = {
   Details: { teamId: string };
 };
 
-type TabRoutes = { Discover: undefined; Table: undefined; Favourites: undefined };
+type TabRoutes = { Discover: undefined; Matchday: undefined; Table: undefined; Favourites: undefined };
 const Stack = createNativeStackNavigator<RootRoutes>();
 const Tabs = createBottomTabNavigator<TabRoutes>();
-const tabIcons = { Discover: 'compass', Table: 'list', Favourites: 'heart' } as const;
+const tabIcons = { Discover: 'compass', Matchday: 'calendar', Table: 'list', Favourites: 'heart' } as const;
 const navigationTheme = {
   ...DefaultTheme,
   colors: {
@@ -189,6 +190,9 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
     })}>
       <Tabs.Screen name="Discover">
         {() => <TeamList offline={offline} open={open} refresh={refresh} />}
+      </Tabs.Screen>
+      <Tabs.Screen name="Matchday">
+        {() => <MatchdayScreen offline={offline} open={open} refresh={refresh} />}
       </Tabs.Screen>
       <Tabs.Screen name="Table">
         {() => <StandingsScreen offline={offline} open={open} refresh={refreshTable} />}
