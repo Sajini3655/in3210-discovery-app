@@ -8,6 +8,8 @@ import { filterAndSortClubs, type ClubSort } from './catalog';
 import { leagueToday, selectClubMatches, type ClubMatch } from './matches';
 import { saveFavourite } from './state';
 
+const stadiumPhoto = require('../../assets/emirates-stadium.jpg');
+
 function TeamBadge({ team, offline, large }: { team: Team; offline: boolean; large?: boolean }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = team.badgeUrl;
@@ -74,22 +76,26 @@ export function TeamList({ saved, offline, refresh, open }: {
       onRefresh={saved || offline ? undefined : refresh}
       ListHeaderComponent={
         <View style={styles.section}>
-          <View style={styles.header}>
-            <View style={styles.pitchCircle} pointerEvents="none" />
-            <View style={styles.heroTop}>
-              <Feather name={saved ? 'heart' : 'compass'} size={19} color={colors.onPitchMuted} />
-              <Text style={styles.kicker}>{saved ? 'YOUR CLUBS' : 'ENGLISH PREMIER LEAGUE'}</Text>
-            </View>
-            <Text accessibilityRole="header" style={styles.headerTitle}>{saved ? 'Favourites' : 'Discover'}</Text>
-            <Text style={styles.heroCopy}>
-              {saved ? `${favourites.length} saved ${favourites.length === 1 ? 'club' : 'clubs'}`
-                : `${catalog.length} clubs to explore`}
-            </Text>
-            {!saved && updatedAt !== null && (
-              <Text style={styles.heroMeta}>
-                {offline ? 'Cached' : 'Updated'} {new Date(updatedAt).toLocaleString()}
-              </Text>
+          <View style={styles.hero}>
+            {!saved && (
+              <View style={styles.heroPhotoFrame}>
+                <Image source={stadiumPhoto} resizeMode="cover" style={styles.heroPhoto} accessible={false} />
+                <Text style={styles.photoCaption}>Emirates Stadium</Text>
+              </View>
             )}
+            <View style={styles.heroBody}>
+              {!saved && <Text style={styles.kicker}>ENGLISH PREMIER LEAGUE</Text>}
+              <Text accessibilityRole="header" style={styles.headerTitle}>{saved ? 'Favourites' : 'Discover'}</Text>
+              <Text style={styles.heroCopy}>
+                {saved ? `${favourites.length} saved ${favourites.length === 1 ? 'club' : 'clubs'}`
+                  : `${catalog.length} clubs to explore`}
+              </Text>
+              {!saved && updatedAt !== null && (
+                <Text style={styles.heroMeta}>
+                  {offline ? 'Cached' : 'Updated'} {new Date(updatedAt).toLocaleString()}
+                </Text>
+              )}
+            </View>
           </View>
           {source.length > 0 && (
             <View style={styles.controls}>
@@ -296,7 +302,12 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   header: { borderRadius: 22, backgroundColor: colors.pitch, padding: spacing.xl, overflow: 'hidden', gap: spacing.sm },
   headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hero: { borderRadius: 22, overflow: 'hidden', backgroundColor: colors.pitch },
+  heroPhotoFrame: { height: 156, backgroundColor: colors.pitch },
+  heroPhoto: { width: '100%', height: '100%' },
+  photoCaption: { position: 'absolute', bottom: 0, right: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    color: colors.onAccent, backgroundColor: colors.pitch, fontSize: 12 },
+  heroBody: { paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, gap: spacing.xs },
   heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
   heroMeta: { color: colors.onPitchMuted, fontSize: 13 },
   kicker: { color: colors.onPitchMuted, fontSize: 11, letterSpacing: 1.5, fontWeight: '700', flexShrink: 1 },

@@ -33,6 +33,9 @@ and checks TheSportsDB for newer results and kickoff changes in nearby
 matchdays. It saves fixtures and scores with the catalogue for offline
 viewing after the first successful refresh. Kickoff times are shown in UK time.
 
+The Discover hero uses the public-domain [Emirates Stadium photograph](https://commons.wikimedia.org/wiki/File:Emirates_Stadium_Arsenal.jpg)
+by Arsenal mjh. The photograph is bundled for offline use.
+
 The last successful list, its refresh time, and independent snapshots of saved
 clubs are kept in AsyncStorage. Discover shows when the catalogue was last
 updated. Expo Network drives the offline banner and triggers a
