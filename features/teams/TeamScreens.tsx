@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { loadTeam, type Team } from './api';
@@ -56,6 +56,8 @@ export function TeamList({ saved, offline, refresh, open }: {
     useAppSelector((state) => state.teams);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ClubSort>('name');
+  const { width } = useWindowDimensions();
+  const columns = !saved && width >= 760 ? 2 : 1;
   const source = saved ? favourites : catalog;
   const teams = filterAndSortClubs(source, query, sort);
   const loading = !cacheReady || refreshing;
@@ -66,18 +68,21 @@ export function TeamList({ saved, offline, refresh, open }: {
       : offline ? 'Connect to the internet to load clubs for the first time.' : catalogError ? '' : 'No clubs found.';
   return (
     <FlatList
+      key={columns}
       style={styles.screen}
       contentContainerStyle={[styles.content, styles.directory]}
       data={teams}
+      numColumns={columns}
+      columnWrapperStyle={columns === 2 ? styles.columns : undefined}
       keyboardShouldPersistTaps="handled"
       keyExtractor={(team) => team.id}
       refreshing={!saved && !offline && refreshing}
       onRefresh={saved || offline ? undefined : refresh}
       ListHeaderComponent={
         <View style={styles.directoryHeader}>
-          <Text accessibilityRole="header" style={styles.directoryTitle}>{saved ? 'Favourites' : 'Clubs'}</Text>
-          {source.length > 0 && (
-            <View style={styles.controls}>
+          <View style={!saved && styles.directoryMasthead}>
+            <Text accessibilityRole="header" style={[styles.directoryTitle, !saved && styles.mastheadTitle]}>{saved ? 'Favourites' : 'Clubs'}</Text>
+            {source.length > 0 && (
               <View style={styles.search}>
                 <Feather name="search" size={19} color={colors.accent} />
                 <TextInput
@@ -97,6 +102,9 @@ export function TeamList({ saved, offline, refresh, open }: {
                   </Pressable>
                 )}
               </View>
+            )}
+          </View>
+          {source.length > 0 && (
               <View style={styles.listToolbar}>
                 <Text accessibilityLiveRegion="polite" style={styles.meta}>
                   {query.trim() ? `${teams.length} of ${source.length} clubs` : `${teams.length} ${teams.length === 1 ? 'club' : 'clubs'}`}
@@ -112,7 +120,6 @@ export function TeamList({ saved, offline, refresh, open }: {
                   ))}
                 </View>
               </View>
-            </View>
           )}
           {!saved && !offline && catalogError ? (
             <View style={styles.section}>
@@ -131,7 +138,7 @@ export function TeamList({ saved, offline, refresh, open }: {
         </View>
       ) : undefined}
       renderItem={({ item }) => (
-        <View style={styles.card}>
+        <View style={[styles.card, columns === 2 && styles.gridCard]}>
           <Pressable accessibilityRole="button" onPress={() => open(item.id)}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
             <TeamBadge key={item.id} team={item} offline={offline} />
@@ -233,13 +240,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, gap: spacing.lg, width: '100%', maxWidth: 760, alignSelf: 'center' },
   directory: { gap: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  directoryHeader: { gap: spacing.lg, paddingBottom: spacing.sm },
+  directoryHeader: { gap: spacing.sm, paddingBottom: spacing.sm },
   directoryTitle: { color: colors.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
+  directoryMasthead: { backgroundColor: colors.pitch, borderRadius: 14, padding: spacing.lg, gap: spacing.md },
+  mastheadTitle: { color: colors.onAccent, fontSize: 32, letterSpacing: -0.9 },
   section: { gap: spacing.sm },
   header: { borderRadius: 14, backgroundColor: colors.pitch, padding: spacing.xl, gap: spacing.sm },
   headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },
   heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
-  controls: { gap: spacing.sm },
   search: { minHeight: touchTarget, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md },
   searchInput: { flex: 1, minHeight: touchTarget, color: colors.text, fontSize: fontSize.body, paddingRight: spacing.sm },
   clear: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
@@ -260,6 +268,8 @@ const styles = StyleSheet.create({
   link: { color: colors.accent, fontSize: fontSize.body, fontWeight: '600' },
   onAccent: { color: colors.onAccent, fontSize: fontSize.body, fontWeight: '600' },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: 1, borderColor: colors.border },
+  columns: { gap: spacing.md, marginBottom: spacing.md },
+  gridCard: { flex: 1, maxWidth: '49.2%', paddingHorizontal: spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderRadius: 10 },
   item: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 54 },
   itemText: { flex: 1, gap: spacing.xs },
   clubName: { color: colors.text, fontSize: 16, fontWeight: '700' },

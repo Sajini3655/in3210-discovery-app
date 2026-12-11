@@ -2,6 +2,9 @@
 
 IN3210 Assignment 2 for index 234204R.
 
+The Touchline sign-in screen uses a [CC0 football photograph](https://commons.wikimedia.org/wiki/File:Adidas_soccer_ball_on_a_grass_pitch_(Unsplash).jpg)
+by Peter Glaser.
+
 ## Run locally
 
 From this folder, run:

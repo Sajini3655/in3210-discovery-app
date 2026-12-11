@@ -124,7 +124,11 @@ function AppNavigation() {
           {session && (
             <>
               <View style={styles.account}>
-                <Text numberOfLines={1} style={[styles.body, styles.name]}>Hi, {session.name}</Text>
+                <View style={styles.wordmark}>
+                  <Feather name="flag" size={17} color={colors.accent} />
+                  <Text style={styles.brand}>Touchline</Text>
+                </View>
+                <Text numberOfLines={1} style={styles.accountName}>{session.name}</Text>
                 <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={styles.button}>
                   <Text style={styles.link}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
                 </Pressable>
@@ -213,8 +217,11 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.xl },
-  name: { flex: 1 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg,
+    width: '100%', maxWidth: 760, alignSelf: 'center' },
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brand: { color: colors.text, fontWeight: '800', fontSize: 20, letterSpacing: -0.5 },
+  accountName: { flex: 1, color: colors.muted, fontSize: 13, textAlign: 'right' },
   notice: { paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, backgroundColor: colors.tint },
   body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 24 },
   button: { minHeight: touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
