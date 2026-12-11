@@ -36,6 +36,13 @@ viewing after the first successful refresh. Kickoff times are shown in UK time.
 Discover shows the next Premier League fixture above the club directory.
 Tap either club crest or name to open its profile and Match centre.
 
+The Table tab uses [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
+for all 20 clubs' positions, points and goal difference. Last-five form
+comes from the [Open Matchday results feed](https://github.com/oladeeayo/open-matchday)
+and reads left to right, oldest to newest. Favourites are highlighted using
+the locally saved club IDs. After a successful sync the table is saved for
+offline use and shows the snapshot timestamp.
+
 The last successful list, its refresh time, and independent snapshots of saved
 clubs are kept in AsyncStorage. Discover shows when the catalogue was last
 updated. Expo Network drives the offline banner and triggers a

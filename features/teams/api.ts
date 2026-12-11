@@ -17,7 +17,7 @@ const fixtureUrl = 'https://raw.githubusercontent.com/openfootball/football.json
 
 // The fixture feed determines league membership. TheSportsDB IDs keep saved clubs
 // compatible, while these profile facts support search and sorting offline.
-const clubProfiles = [
+export const clubProfiles = [
   ['AFC Bournemouth', 'Bournemouth', '134301', 349, 'Vitality Stadium', 'Bournemouth', 1899],
   ['Arsenal FC', 'Arsenal', '133604', 359, 'Emirates Stadium', 'London', 1886],
   ['Aston Villa FC', 'Aston Villa', '133601', 362, 'Villa Park', 'Birmingham', 1874],

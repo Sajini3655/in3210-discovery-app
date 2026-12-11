@@ -9,6 +9,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 import { AuthScreen } from './features/auth/AuthScreen';
 import { clearSession, restoreSession, type Session } from './features/auth/session';
+import { StandingsScreen } from './features/standings/StandingsScreen';
+import { refreshStandings, restoreStandings } from './features/standings/state';
 import { TeamDetails, TeamList } from './features/teams/TeamScreens';
 import { refreshCatalog, restoreCatalog, restoreFavourites } from './features/teams/state';
 import { store, useAppDispatch, useAppSelector } from './store';
@@ -20,9 +22,10 @@ type RootRoutes = {
   Details: { teamId: string };
 };
 
-type TabRoutes = { Discover: undefined; Favourites: undefined };
+type TabRoutes = { Discover: undefined; Table: undefined; Favourites: undefined };
 const Stack = createNativeStackNavigator<RootRoutes>();
 const Tabs = createBottomTabNavigator<TabRoutes>();
+const tabIcons = { Discover: 'compass', Table: 'list', Favourites: 'heart' } as const;
 const navigationTheme = {
   ...DefaultTheme,
   colors: {
@@ -89,12 +92,15 @@ function AppNavigation() {
   const offline = isConnected === false || isInternetReachable === false;
   const dispatch = useAppDispatch();
   const { cacheReady, favouritesReady, favouritesError } = useAppSelector((state) => state.teams);
+  const tableReady = useAppSelector((state) => state.standings.ready);
   const signedIn = !!session;
   const [refreshRequest, setRefreshRequest] = useState(0);
+  const [tableRequest, setTableRequest] = useState(0);
 
   useEffect(() => {
     void dispatch(restoreCatalog());
     void dispatch(restoreFavourites());
+    void dispatch(restoreStandings());
   }, [dispatch]);
 
   useEffect(() => {
@@ -102,6 +108,12 @@ function AppNavigation() {
     const task = dispatch(refreshCatalog());
     return () => task.abort();
   }, [dispatch, signedIn, offline, cacheReady, refreshRequest]);
+
+  useEffect(() => {
+    if (!signedIn || offline || !tableReady) return;
+    const task = dispatch(refreshStandings());
+    return () => task.abort();
+  }, [dispatch, signedIn, offline, tableReady, tableRequest]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -135,7 +147,9 @@ function AppNavigation() {
                 <>
                   <Stack.Screen name="ClubTabs" options={{ headerShown: false }}>
                     {({ navigation }) => (
-                      <ClubTabs navigation={navigation} offline={offline} refresh={() => setRefreshRequest((value) => value + 1)} />
+                      <ClubTabs navigation={navigation} offline={offline}
+                        refresh={() => setRefreshRequest((value) => value + 1)}
+                        refreshTable={() => setTableRequest((value) => value + 1)} />
                     )}
                   </Stack.Screen>
                   <Stack.Screen name="Details" options={{ title: 'Club details' }}>
@@ -158,10 +172,11 @@ function AppNavigation() {
   );
 }
 
-function ClubTabs({ navigation, offline, refresh }: {
+function ClubTabs({ navigation, offline, refresh, refreshTable }: {
   navigation: NativeStackNavigationProp<RootRoutes, 'ClubTabs'>;
   offline: boolean;
   refresh: () => void;
+  refreshTable: () => void;
 }) {
   const open = (teamId: string) => navigation.navigate('Details', { teamId });
 
@@ -170,10 +185,13 @@ function ClubTabs({ navigation, offline, refresh }: {
       headerShown: false,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,
-      tabBarIcon: ({ color, size }) => <Feather name={route.name === 'Discover' ? 'compass' : 'heart'} color={color} size={size} />,
+      tabBarIcon: ({ color, size }) => <Feather name={tabIcons[route.name]} color={color} size={size} />,
     })}>
       <Tabs.Screen name="Discover">
         {() => <TeamList offline={offline} open={open} refresh={refresh} />}
+      </Tabs.Screen>
+      <Tabs.Screen name="Table">
+        {() => <StandingsScreen offline={offline} open={open} refresh={refreshTable} />}
       </Tabs.Screen>
       <Tabs.Screen name="Favourites">
         {() => <TeamList saved offline={offline} open={open} refresh={refresh} />}
