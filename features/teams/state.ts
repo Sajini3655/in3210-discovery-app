@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { loadTeams, type Team } from './api';
+import { retainKnownScores } from './matches';
 
 const cacheKey = 'discovery:teams:v1';
 const favouritesKey = 'discovery:saved-teams:v1';
@@ -67,8 +68,13 @@ export const restoreCatalog = createAsyncThunk('teams/restoreCatalog', async () 
   readCatalogSnapshot(await AsyncStorage.getItem(cacheKey)));
 export const restoreFavourites = createAsyncThunk('teams/restoreFavourites', () => readTeams(favouritesKey));
 
-export const refreshCatalog = createAsyncThunk('teams/refresh', async (_, { signal }) => {
-  const catalog = await loadTeams(signal);
+export const refreshCatalog = createAsyncThunk('teams/refresh', async (_, { signal, getState }) => {
+  const loaded = await loadTeams(signal);
+  const previous = new Map((getState() as ThunkConfig['state']).teams.catalog.map((team) => [team.id, team]));
+  const catalog: Team[] = loaded.map((team) => ({
+    ...team,
+    matches: team.matches && retainKnownScores(team.matches, previous.get(team.id)?.matches),
+  }));
   const updatedAt = Date.now();
   let cacheError = '';
   if (!signal.aborted) {

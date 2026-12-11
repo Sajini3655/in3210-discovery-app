@@ -27,6 +27,12 @@ The in-app club facts support stadium and location search and founding-year
 sorting, including offline. Opening a club fetches its fuller profile from
 TheSportsDB. The heart button saves the club to Favourites.
 
+Each club profile has a Match centre with up to three upcoming Premier League
+fixtures and five recent results. The app uses the OpenFootball fixtures
+and checks TheSportsDB for newer results and kickoff changes in nearby
+matchdays. It saves fixtures and scores with the catalogue for offline
+viewing after the first successful refresh. Kickoff times are shown in UK time.
+
 The last successful list, its refresh time, and independent snapshots of saved
 clubs are kept in AsyncStorage. Discover shows when the catalogue was last
 updated. Expo Network drives the offline banner and triggers a

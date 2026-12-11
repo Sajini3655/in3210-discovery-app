@@ -1,3 +1,5 @@
+import { leagueToday, readClubMatches, type ClubMatch } from './matches';
+
 export type Team = {
   id: string;
   title: string;
@@ -7,6 +9,7 @@ export type Team = {
   founded?: number;
   location?: string;
   nickname?: string;
+  matches?: ClubMatch[];
 };
 
 const baseUrl = 'https://www.thesportsdb.com/api/v1/json/123';
@@ -78,17 +81,75 @@ export async function loadTeams(signal: AbortSignal): Promise<Team[]> {
     names.add(match.team2);
   }
 
-  const teams = clubProfiles.filter(([name]) => names.has(name)).map(([, title, id, badgeId, summary, location, founded]) => ({
+  const displayNames = new Map<string, string>(clubProfiles.map(([name, title]) => [name, title]));
+  if (names.size !== 20 || [...names].some((name) => !displayNames.has(name))) {
+    throw new Error('Incomplete Premier League roster');
+  }
+  const updatedFixtures = await updateMatchRounds(matches, signal);
+  const teams = clubProfiles.filter(([name]) => names.has(name)).map(([name, title, id, badgeId, summary, location, founded]) => ({
     id,
     title,
     summary,
     location,
     founded,
+    matches: readClubMatches(updatedFixtures, name, displayNames),
     badgeUrl: `https://a.espncdn.com/i/teamlogos/soccer/500/${badgeId}.png`,
     description: `${title} was founded in ${founded}. The club plays its home matches at ${summary}.`,
   }));
-  if (names.size !== 20 || teams.length !== names.size) throw new Error('Incomplete Premier League roster');
   return teams;
+}
+
+type Fixture = {
+  team1: string; team2: string; round?: string; date?: string; time?: string; score?: { ft?: unknown };
+};
+
+async function updateMatchRounds(fixtures: Fixture[], signal: AbortSignal): Promise<Fixture[]> {
+  const today = leagueToday();
+  const dated = fixtures.filter((match) => typeof match.date === 'string' && /^Matchday \d+$/.test(match.round ?? ''));
+  const newestFirst = [...dated].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  const upcoming = [...newestFirst].reverse().find((match) => (match.date ?? '') >= today);
+  const recent = [...new Set(newestFirst.filter((match) => (match.date ?? '') <= today).map((match) => match.round))].slice(0, 5);
+  const rounds = new Set([...recent, upcoming?.round]);
+  rounds.delete(undefined);
+
+  const namesById = new Map<string, string>(clubProfiles.map(([name, , id]) => [id, name]));
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  if (signal.aborted) abort();
+  const timer = setTimeout(abort, 4500);
+  try {
+    const batches = await Promise.allSettled([...rounds].map(async (round) => {
+      const response = await fetch(`${baseUrl}/eventsround.php?id=4328&r=${round?.split(' ')[1]}&s=2026-2027`,
+        { signal: controller.signal });
+      if (!response.ok) throw new Error('Matchday request failed');
+      const { events } = await response.json();
+      if (!Array.isArray(events)) return [];
+      return events.flatMap((event): Fixture[] => {
+        const team1 = namesById.get(event?.idHomeTeam);
+        const team2 = namesById.get(event?.idAwayTeam);
+        const date = event?.dateEvent;
+        if (!team1 || !team2 || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+        const rawScores = [event.intHomeScore, event.intAwayScore];
+        const ft = rawScores.every((score) => /^\d+$/.test(String(score))) ? rawScores.map(Number) : undefined;
+        return [{ team1, team2, round, date, time: typeof event.strTime === 'string' ? event.strTime.slice(0, 5) : undefined,
+          score: ft ? { ft } : undefined }];
+      });
+    }));
+    const key = ({ team1, team2, round }: Fixture) => `${round}|${team1}|${team2}`;
+    const updated = new Map(fixtures.map((match) => [key(match), match]));
+    for (const batch of batches) {
+      if (batch.status !== 'fulfilled') continue;
+      for (const match of batch.value) {
+        const original = updated.get(key(match));
+        updated.set(key(match), { ...match, time: match.time ?? original?.time, score: match.score ?? original?.score });
+      }
+    }
+    return [...updated.values()];
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
+  }
 }
 
 export async function loadTeam(id: string, signal: AbortSignal) {
