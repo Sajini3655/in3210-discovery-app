@@ -4,6 +4,9 @@ export type Team = {
   summary: string;
   description: string;
   badgeUrl?: string;
+  founded?: number;
+  location?: string;
+  nickname?: string;
 };
 
 const baseUrl = 'https://www.thesportsdb.com/api/v1/json/123';
@@ -20,12 +23,16 @@ async function fetchTeams(path: string, signal: AbortSignal): Promise<Team[]> {
     if (typeof team.idTeam !== 'string' || typeof team.strTeam !== 'string') {
       throw new Error('Invalid team record');
     }
+    const year = Number(team.intFormedYear);
     return {
       id: team.idTeam,
       title: team.strTeam,
       summary: team.strStadium || team.strLeague || 'Football club',
       description: team.strDescriptionEN || 'Club history is unavailable.',
       badgeUrl: typeof team.strBadge === 'string' ? team.strBadge : undefined,
+      founded: Number.isInteger(year) && year >= 1800 && year <= new Date().getFullYear() ? year : undefined,
+      location: typeof team.strLocation === 'string' ? team.strLocation.trim() || undefined : undefined,
+      nickname: typeof team.strKeywords === 'string' ? team.strKeywords.trim() || undefined : undefined,
     };
   });
 }

@@ -1,5 +1,5 @@
 import { expect, jest, test } from '@jest/globals';
-import { refreshCatalog, restoreFavourites, saveFavourite, teamsReducer, toggleTeam } from './state';
+import { readCatalogSnapshot, refreshCatalog, restoreFavourites, saveFavourite, teamsReducer, toggleTeam } from './state';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -15,12 +15,19 @@ test('removes a favourite by ID even if the club snapshot has changed', () => {
 
 test('keeps the last loaded catalog when a refresh fails', () => {
   const first = teamsReducer(undefined, refreshCatalog.pending('first', undefined));
-  const loaded = teamsReducer(first, refreshCatalog.fulfilled({ catalog: [arsenal], cacheError: '' }, 'first', undefined));
+  const loaded = teamsReducer(first, refreshCatalog.fulfilled({ catalog: [arsenal], cacheError: '', updatedAt: 123 }, 'first', undefined));
   const pending = teamsReducer(loaded, refreshCatalog.pending('second', undefined));
   const failed = teamsReducer(pending, refreshCatalog.rejected(new Error('Network error'), 'second', undefined));
   expect(failed.catalog).toEqual([arsenal]);
+  expect(failed.updatedAt).toBe(123);
   expect(failed.catalogError).toMatch(/try again/i);
   expect(failed.refreshing).toBe(false);
+});
+
+test('reads both the original cache and a timestamped snapshot', () => {
+  expect(readCatalogSnapshot(JSON.stringify([arsenal]))).toEqual({ catalog: [arsenal], updatedAt: null });
+  expect(readCatalogSnapshot(JSON.stringify({ catalog: [arsenal], updatedAt: 123 })))
+    .toEqual({ catalog: [arsenal], updatedAt: 123 });
 });
 
 test('preserves the saved list when a write fails', () => {

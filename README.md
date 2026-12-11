@@ -23,10 +23,14 @@ on the same Wi-Fi network and scan the terminal QR code.
 
 Index 234204R maps to Sports and the offline-first twist. Discover loads
 Premier League clubs from TheSportsDB's public V1 API. Tap a club to open its
-details, or use the heart button to save it to Favourites.
+details, or use the heart button to save it to Favourites. Search either
+tab by club, ground, or location and sort by name or founding year. Search
+uses the saved or cached data when offline. Club profiles show location
+and founding year when TheSportsDB supplies them.
 
-The last successful list and independent snapshots of saved clubs are kept
-in AsyncStorage. Expo Network drives the offline banner and triggers a
+The last successful list, its refresh time, and independent snapshots of saved
+clubs are kept in AsyncStorage. Discover shows when the catalogue was last
+updated. Expo Network drives the offline banner and triggers a
 catalog refresh when connectivity returns. A Feather shield stands in
 for remote badges when offline.
 
@@ -57,12 +61,13 @@ the browser preview locally, run `npm run web`.
 - The details route receives a team ID. It requests current details and uses the cached club or saved snapshot while offline.
 - Favourites are stored independently of the last catalog response so a club remains saved when it falls out of that list.
 
-The Jest tests cover ID-based removal and preservation of catalog and
-favourites data when a network or storage operation fails.
+The Jest tests cover search and sort, ID-based removal, and preservation
+of catalogue and favourites data when a network or storage operation
+fails.
 
 ## Screenshots
 
-These screenshots show the running browser preview at a phone-sized viewport.
+These screenshots show the original browser preview at a phone-sized viewport.
 The Offline screenshot uses a simulated offline signal in the browser.
 
 | Sign in | Discover | Club details |

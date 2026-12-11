@@ -7,7 +7,7 @@
     "start": "expo start",
     "web": "expo start --web --localhost --port 18891",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint \"*.{ts,tsx,cjs}\" features",
     "test": "jest --runInBand"
   },
   "dependencies": {

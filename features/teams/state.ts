@@ -8,13 +8,26 @@ const favouritesKey = 'discovery:saved-teams:v1';
 async function readTeams(key: string): Promise<Team[]> {
   const raw = await AsyncStorage.getItem(key);
   if (raw === null) return [];
-  const value: unknown = JSON.parse(raw);
+  return validateTeams(JSON.parse(raw));
+}
+
+function validateTeams(value: unknown): Team[] {
   if (!Array.isArray(value) || value.some((team) => typeof team?.id !== 'string'
     || typeof team.title !== 'string' || typeof team.summary !== 'string'
     || typeof team.description !== 'string')) {
     throw new Error('Invalid saved clubs');
   }
   return value;
+}
+
+export function readCatalogSnapshot(raw: string | null): { catalog: Team[]; updatedAt: number | null } {
+  const value = raw === null ? [] : JSON.parse(raw);
+  if (Array.isArray(value)) return { catalog: validateTeams(value), updatedAt: null };
+  const updatedAt = value?.updatedAt;
+  return {
+    catalog: validateTeams(value?.catalog),
+    updatedAt: typeof updatedAt === 'number' && Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : null,
+  };
 }
 
 export function toggleTeam(teams: Team[], team: Team): Team[] {
@@ -31,6 +44,7 @@ type TeamsState = {
   refreshing: boolean;
   saving: boolean;
   catalogError: string;
+  updatedAt: number | null;
   favouritesError: string;
   refreshId?: string;
 };
@@ -43,25 +57,28 @@ const initialState: TeamsState = {
   refreshing: false,
   saving: false,
   catalogError: '',
+  updatedAt: null,
   favouritesError: '',
 };
 
 type ThunkConfig = { state: { teams: TeamsState } };
 
-export const restoreCatalog = createAsyncThunk('teams/restoreCatalog', () => readTeams(cacheKey));
+export const restoreCatalog = createAsyncThunk('teams/restoreCatalog', async () =>
+  readCatalogSnapshot(await AsyncStorage.getItem(cacheKey)));
 export const restoreFavourites = createAsyncThunk('teams/restoreFavourites', () => readTeams(favouritesKey));
 
 export const refreshCatalog = createAsyncThunk('teams/refresh', async (_, { signal }) => {
   const catalog = await loadTeams(signal);
+  const updatedAt = Date.now();
   let cacheError = '';
   if (!signal.aborted) {
     try {
-      await AsyncStorage.setItem(cacheKey, JSON.stringify(catalog));
+      await AsyncStorage.setItem(cacheKey, JSON.stringify({ catalog, updatedAt }));
     } catch {
       cacheError = 'Clubs loaded, but the offline cache could not be updated.';
     }
   }
-  return { catalog, cacheError };
+  return { catalog, cacheError, updatedAt };
 });
 
 export const saveFavourite = createAsyncThunk<Team[], Team, ThunkConfig>(
@@ -81,7 +98,8 @@ export const teamsReducer = createSlice({
   extraReducers: (builder) => builder
     .addCase(restoreCatalog.fulfilled, (state, action) => {
       state.cacheReady = true;
-      state.catalog = action.payload;
+      state.catalog = action.payload.catalog;
+      state.updatedAt = action.payload.updatedAt;
     })
     .addCase(restoreCatalog.rejected, (state) => { state.cacheReady = true; })
     .addCase(restoreFavourites.pending, (state) => { state.favouritesError = ''; })
@@ -102,6 +120,7 @@ export const teamsReducer = createSlice({
       state.refreshing = false;
       state.catalog = action.payload.catalog;
       state.catalogError = action.payload.cacheError;
+      state.updatedAt = action.payload.updatedAt;
     })
     .addCase(refreshCatalog.rejected, (state, action) => {
       if (state.refreshId !== action.meta.requestId) return;

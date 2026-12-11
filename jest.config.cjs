@@ -3,5 +3,6 @@ const resolveFromExpo = createRequire(require.resolve('expo/package.json')).reso
 
 module.exports = {
   testEnvironment: 'node',
+  roots: ['<rootDir>/features'],
   transform: { '^.+\\.[jt]sx?$': ['babel-jest', { presets: [resolveFromExpo('babel-preset-expo')] }] },
 };

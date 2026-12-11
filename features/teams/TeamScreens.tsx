@@ -1,19 +1,20 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { loadTeam, type Team } from './api';
+import { filterAndSortClubs, type ClubSort } from './catalog';
 import { saveFavourite } from './state';
 
-function TeamBadge({ team, offline }: { team: Team; offline: boolean }) {
+function TeamBadge({ team, offline, large }: { team: Team; offline: boolean; large?: boolean }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = team.badgeUrl;
   return (
-    <View style={styles.badge} accessible={false}>
+    <View style={[styles.badge, large && styles.largeBadge]} accessible={false}>
       {!offline && url && failedUrl !== url
-        ? <Image source={{ uri: url }} style={styles.badgeImage} onError={() => setFailedUrl(url)} />
-        : <Feather name="shield" size={22} color={colors.accent} />}
+        ? <Image source={{ uri: url }} style={[styles.badgeImage, large && styles.largeBadgeImage]} onError={() => setFailedUrl(url)} />
+        : <Feather name="shield" size={large ? 34 : 22} color={colors.accent} />}
     </View>
   );
 }
@@ -38,16 +39,26 @@ function FavouriteButton({ team, compact }: { team: Team; compact?: boolean }) {
   );
 }
 
+const sortOptions = [
+  { value: 'name', label: 'Name A–Z' },
+  { value: 'oldest', label: 'Oldest clubs' },
+] as const;
+
 export function TeamList({ saved, offline, refresh, open }: {
   saved?: boolean;
   offline: boolean;
   refresh: () => void;
   open: (id: string) => void;
 }) {
-  const { catalog, favourites, cacheReady, favouritesReady, refreshing, catalogError, favouritesError } =
+  const { catalog, favourites, cacheReady, favouritesReady, refreshing, catalogError, favouritesError, updatedAt } =
     useAppSelector((state) => state.teams);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ClubSort>('name');
+  const source = saved ? favourites : catalog;
+  const teams = filterAndSortClubs(source, query, sort);
   const loading = !cacheReady || refreshing;
-  const empty = saved
+  const empty = source.length && query.trim() ? 'No clubs match your search.'
+    : saved
     ? favouritesReady ? 'Save clubs from Discover to find them here.' : favouritesError ? '' : 'Loading favourites…'
     : loading ? 'Loading clubs…'
       : offline ? 'Connect to the internet to load clubs for the first time.' : catalogError ? '' : 'No clubs found.';
@@ -55,16 +66,66 @@ export function TeamList({ saved, offline, refresh, open }: {
     <FlatList
       style={styles.screen}
       contentContainerStyle={styles.content}
-      data={saved ? favourites : catalog}
+      data={teams}
+      keyboardShouldPersistTaps="handled"
       keyExtractor={(team) => team.id}
       refreshing={!saved && !offline && refreshing}
       onRefresh={saved || offline ? undefined : refresh}
       ListHeaderComponent={
         <View style={styles.section}>
           <View style={styles.header}>
+            <View style={styles.pitchCircle} pointerEvents="none" />
+            <View style={styles.heroTop}>
+              <Feather name={saved ? 'heart' : 'compass'} size={19} color={colors.onPitchMuted} />
+              <Text style={styles.kicker}>{saved ? 'YOUR CLUBS' : 'ENGLISH PREMIER LEAGUE'}</Text>
+            </View>
             <Text accessibilityRole="header" style={styles.headerTitle}>{saved ? 'Favourites' : 'Discover'}</Text>
-            {!saved && <Text style={styles.onAccent}>English Premier League</Text>}
+            <Text style={styles.heroCopy}>
+              {saved ? `${favourites.length} saved ${favourites.length === 1 ? 'club' : 'clubs'}`
+                : `${catalog.length} clubs to explore`}
+            </Text>
+            {!saved && updatedAt !== null && (
+              <Text style={styles.heroMeta}>
+                {offline ? 'Cached' : 'Updated'} {new Date(updatedAt).toLocaleString()}
+              </Text>
+            )}
           </View>
+          {source.length > 0 && (
+            <View style={styles.controls}>
+              <View style={styles.search}>
+                <Feather name="search" size={19} color={colors.accent} />
+                <TextInput
+                  accessibilityLabel={saved ? 'Search favourites' : 'Search clubs'}
+                  placeholder="Club, stadium, or city"
+                  placeholderTextColor={colors.muted}
+                  value={query}
+                  onChangeText={setQuery}
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  style={styles.searchInput}
+                />
+                {!!query && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+                    onPress={() => setQuery('')} style={styles.clear}>
+                    <Feather name="x" size={19} color={colors.accent} />
+                  </Pressable>
+                )}
+              </View>
+              <View style={styles.filters}>
+                {sortOptions.map((option) => (
+                  <Pressable key={option.value} accessibilityRole="button"
+                    accessibilityState={{ selected: sort === option.value }}
+                    onPress={() => setSort(option.value)}
+                    style={[styles.chip, sort === option.value && styles.saved]}>
+                    <Text style={sort === option.value ? styles.onAccent : styles.link}>{option.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text accessibilityLiveRegion="polite" style={styles.meta}>
+                {query.trim() ? `${teams.length} of ${source.length} clubs` : `${teams.length} ${teams.length === 1 ? 'club' : 'clubs'}`}
+              </Text>
+            </View>
+          )}
           {!saved && !offline && catalogError ? (
             <View style={styles.section}>
               <Text accessibilityRole="alert" style={styles.body}>{catalogError}</Text>
@@ -75,7 +136,12 @@ export function TeamList({ saved, offline, refresh, open }: {
           ) : null}
         </View>
       }
-      ListEmptyComponent={empty ? <Text style={styles.body}>{empty}</Text> : undefined}
+      ListEmptyComponent={empty ? (
+        <View style={styles.empty}>
+          <Feather name={query.trim() ? 'search' : saved ? 'heart' : 'shield'} size={23} color={colors.accent} />
+          <Text style={styles.body}>{empty}</Text>
+        </View>
+      ) : undefined}
       renderItem={({ item }) => (
         <View style={styles.card}>
           <Pressable accessibilityRole="button" onPress={() => open(item.id)}
@@ -84,6 +150,7 @@ export function TeamList({ saved, offline, refresh, open }: {
             <View style={styles.itemText}>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.body}>{item.summary}</Text>
+              {sort === 'oldest' && item.founded && <Text style={styles.meta}>Founded {item.founded}</Text>}
             </View>
           </Pressable>
           <FavouriteButton team={item} compact />
@@ -118,11 +185,20 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       {team ? (
         <>
-          <TeamBadge team={team} offline={offline} />
-          <Text accessibilityRole="header" style={styles.heading}>{team.title}</Text>
-          <Text style={styles.body}>{team.summary}</Text>
-          <Text style={styles.body}>{team.description}</Text>
+          <View style={styles.header}>
+            <View style={styles.pitchCircle} pointerEvents="none" />
+            <TeamBadge team={team} offline={offline} large />
+            <Text accessibilityRole="header" style={styles.headerTitle}>{team.title}</Text>
+            {!!team.nickname && <Text style={styles.heroCopy}>{team.nickname}</Text>}
+          </View>
           <FavouriteButton team={team} />
+          <View style={styles.profile}>
+            <ClubFact icon="flag" label="Home ground" value={team.summary} />
+            {!!team.location && <ClubFact icon="map-pin" label="Location" value={team.location} />}
+            {!!team.founded && <ClubFact icon="calendar" label="Founded" value={String(team.founded)} />}
+          </View>
+          <Text accessibilityRole="header" style={styles.title}>Club history</Text>
+          <Text style={styles.body}>{team.description}</Text>
         </>
       ) : (
         <Text style={styles.body}>
@@ -141,22 +217,52 @@ export function TeamDetails({ id, offline }: { id: string; offline: boolean }) {
   );
 }
 
+function ClubFact({ icon, label, value }: {
+  icon: 'flag' | 'map-pin' | 'calendar'; label: string; value: string;
+}) {
+  return (
+    <View style={styles.fact}>
+      <Feather name={icon} size={18} color={colors.accent} />
+      <View style={styles.itemText}>
+        <Text style={styles.meta}>{label}</Text>
+        <Text style={styles.body}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, gap: spacing.lg, width: '100%', maxWidth: 760, alignSelf: 'center' },
   section: { gap: spacing.sm },
-  header: { borderRadius: 16, backgroundColor: colors.accent, padding: spacing.xl },
+  header: { borderRadius: 22, backgroundColor: colors.pitch, padding: spacing.xl, overflow: 'hidden', gap: spacing.sm },
   headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },
-  heading: { color: colors.text, fontSize: fontSize.heading, fontWeight: '700' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
+  heroMeta: { color: colors.onPitchMuted, fontSize: 13 },
+  kicker: { color: colors.onPitchMuted, fontSize: 11, letterSpacing: 1.5, fontWeight: '700', flexShrink: 1 },
+  pitchCircle: { position: 'absolute', width: 190, height: 190, borderWidth: 1, borderColor: '#69583C', borderRadius: 95, right: -55, top: -52 },
+  controls: { gap: spacing.sm, paddingTop: spacing.sm },
+  search: { minHeight: touchTarget, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md },
+  searchInput: { flex: 1, minHeight: touchTarget, color: colors.text, fontSize: fontSize.body, paddingRight: spacing.sm },
+  clear: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { minHeight: touchTarget, paddingHorizontal: spacing.md, backgroundColor: colors.tint, borderRadius: 14, justifyContent: 'center' },
+  meta: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  empty: { backgroundColor: colors.surface, padding: spacing.xl, borderRadius: 16, gap: spacing.sm },
+  profile: { backgroundColor: colors.surface, borderRadius: 16, padding: spacing.lg, gap: spacing.md },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '600' },
   body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 24 },
   link: { color: colors.accent, fontSize: fontSize.body, fontWeight: '600' },
   onAccent: { color: colors.onAccent, fontSize: fontSize.body, fontWeight: '600' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: 16, backgroundColor: colors.surface, padding: spacing.lg },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: 16, backgroundColor: colors.surface, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   item: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget },
   itemText: { flex: 1, gap: spacing.xs },
   badge: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   badgeImage: { width: 32, height: 32, resizeMode: 'contain' },
+  largeBadge: { width: 74, height: 74, borderRadius: 16 },
+  largeBadgeImage: { width: 54, height: 54 },
   button: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', minHeight: touchTarget, minWidth: touchTarget, paddingHorizontal: spacing.md, borderRadius: 12, backgroundColor: colors.tint },
   saved: { backgroundColor: colors.accent },
   pressed: { opacity: 0.6 },
