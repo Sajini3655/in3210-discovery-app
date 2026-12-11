@@ -1,12 +1,13 @@
 import Feather from '@expo/vector-icons/Feather';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNetworkState } from 'expo-network';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
+import { AppearanceButton, AppearanceProvider, useAppAppearance, useThemedStyles } from './appearance';
 import { AuthScreen } from './features/auth/AuthScreen';
 import { clearSession, restoreSession, type Session } from './features/auth/session';
 import { StandingsScreen } from './features/standings/StandingsScreen';
@@ -15,7 +16,7 @@ import { MatchdayScreen } from './features/teams/MatchdayScreen';
 import { TeamDetails, TeamList } from './features/teams/TeamScreens';
 import { refreshCatalog, restoreCatalog, restoreFavourites } from './features/teams/state';
 import { store, useAppDispatch, useAppSelector } from './store';
-import { colors, fontSize, spacing, touchTarget } from './theme';
+import { fontSize, spacing, touchTarget, type ThemeColors } from './theme';
 
 type RootRoutes = {
   SignIn: undefined;
@@ -27,29 +28,26 @@ type TabRoutes = { Discover: undefined; Matchday: { clubId?: string } | undefine
 const Stack = createNativeStackNavigator<RootRoutes>();
 const Tabs = createBottomTabNavigator<TabRoutes>();
 const tabIcons = { Discover: 'compass', Matchday: 'calendar', Table: 'list', Favourites: 'heart' } as const;
-const navigationTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: colors.background,
-    card: colors.surface,
-    primary: colors.accent,
-    text: colors.text,
-    border: colors.border,
-  },
-};
-
 export default function App() {
   return (
     <Provider store={store}>
       <SafeAreaProvider>
-        <AppNavigation />
+        <AppearanceProvider>
+          <AppNavigation />
+        </AppearanceProvider>
       </SafeAreaProvider>
     </Provider>
   );
 }
 
 function AppNavigation() {
+  const { colors, styles } = useThemedStyles(createStyles);
+  const { dark } = useAppAppearance();
+  const navigationTheme = useMemo(() => {
+    const base = dark ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: colors.background, card: colors.surface,
+      primary: colors.accent, text: colors.text, border: colors.border } };
+  }, [colors, dark]);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -118,6 +116,7 @@ function AppNavigation() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       {sessionError && <Text accessibilityRole="alert" style={[styles.notice, styles.body]}>{sessionError}</Text>}
       {session === undefined ? <Text style={[styles.notice, styles.body]}>Restoring session…</Text> : (
         <>
@@ -129,6 +128,7 @@ function AppNavigation() {
                   <Text style={styles.brand}>Touchline</Text>
                 </View>
                 <Text numberOfLines={1} style={styles.accountName}>{session.name}</Text>
+                <AppearanceButton />
                 <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={styles.button}>
                   <Text style={styles.link}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
                 </Pressable>
@@ -186,6 +186,7 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
   refresh: () => void;
   refreshTable: () => void;
 }) {
+  const { colors } = useAppAppearance();
   const open = (teamId: string) => navigation.navigate('Details', { teamId });
 
   return (
@@ -215,7 +216,7 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg,
     width: '100%', maxWidth: 760, alignSelf: 'center' },

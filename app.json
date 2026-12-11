@@ -2,6 +2,7 @@
   "expo": {
     "name": "Discovery App",
     "slug": "discovery-app",
+    "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
       "expo-secure-store"

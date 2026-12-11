@@ -2,7 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppSelector } from '../../store';
-import { colors, spacing, touchTarget } from '../../theme';
+import { useThemedStyles } from '../../appearance';
+import { spacing, touchTarget, type ThemeColors } from '../../theme';
 import { TeamBadge } from './TeamScreens';
 import { groupLeagueMatches, initialMatchday, type LeagueMatch } from './matchday';
 import { leagueToday } from './matches';
@@ -16,6 +17,7 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
   offline: boolean; refresh: () => void; open: (id: string) => void;
   clubId?: string; clearClub: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { catalog, favourites, refreshing, cacheReady, catalogError, updatedAt } = useAppSelector((state) => state.teams);
   const [selected, setSelected] = useState<string>();
   const [onlyFavourites, setOnlyFavourites] = useState(false);
@@ -68,13 +70,13 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
                   <Pressable accessibilityRole="button" accessibilityLabel="Previous matchday"
                     accessibilityState={{ disabled: index === 0 }} disabled={index === 0}
                     onPress={() => setSelected(dates[index - 1])} style={[styles.arrow, index === 0 && styles.disabled]}>
-                    <Feather name="chevron-left" size={22} color={colors.onAccent} />
+                    <Feather name="chevron-left" size={22} color={colors.onPitch} />
                   </Pressable>
                   <Text accessibilityLiveRegion="polite" style={styles.selectedDate}>{fullDate.format(asUtc(day))}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel="Next matchday"
                     accessibilityState={{ disabled: index === dates.length - 1 }} disabled={index === dates.length - 1}
                     onPress={() => setSelected(dates[index + 1])} style={[styles.arrow, index === dates.length - 1 && styles.disabled]}>
-                    <Feather name="chevron-right" size={22} color={colors.onAccent} />
+                    <Feather name="chevron-right" size={22} color={colors.onPitch} />
                   </Pressable>
                 </View>
                 <View style={styles.dateStrip}>
@@ -124,6 +126,7 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
 function MatchdayRow({ item: { home, away, match }, offline, today, favourite, open }: {
   item: LeagueMatch; offline: boolean; today: string; favourite: boolean; open: (id: string) => void;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   const score = match.date <= today ? match.score : undefined;
   const past = match.date < today;
   return (
@@ -147,7 +150,7 @@ function MatchdayRow({ item: { home, away, match }, offline, today, favourite, o
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: spacing.lg },
   header: { gap: spacing.md, paddingBottom: spacing.sm },
@@ -161,13 +164,13 @@ const styles = StyleSheet.create({
   calendar: { backgroundColor: colors.pitch, borderRadius: 14, padding: spacing.sm },
   calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  selectedDate: { color: colors.onAccent, textAlign: 'center', flex: 1, fontSize: 16, fontWeight: '700' },
+  selectedDate: { color: colors.onPitch, textAlign: 'center', flex: 1, fontSize: 16, fontWeight: '700' },
   dateStrip: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, marginTop: spacing.xs },
   date: { flex: 1, minHeight: touchTarget, justifyContent: 'center', alignItems: 'center', gap: 2, borderRadius: 8, paddingVertical: spacing.xs },
   day: { color: colors.onPitchMuted, fontSize: 11, fontWeight: '600' },
-  dateNumber: { color: colors.onAccent, fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  dateNumber: { color: colors.onPitch, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   activeDate: { backgroundColor: colors.tint },
-  activeDateText: { color: colors.pitch, fontWeight: '800', textAlign: 'center' },
+  activeDateText: { color: colors.text, fontWeight: '800', textAlign: 'center' },
   disabled: { opacity: 0.45 },
   count: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   filter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: touchTarget,

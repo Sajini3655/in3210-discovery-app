@@ -2,7 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { colors, fontSize, spacing, touchTarget } from '../../theme';
+import { useAppAppearance, useThemedStyles } from '../../appearance';
+import { fontSize, spacing, touchTarget, type ThemeColors } from '../../theme';
 import { loadTeam, type Team } from './api';
 import { filterAndSortClubs, type ClubSort } from './catalog';
 import { saveFavourite } from './state';
@@ -12,18 +13,20 @@ const nightMatchPhoto = require('../../assets/touchline-night-match.jpg');
 export function TeamBadge({ team, offline, large, compact }: {
   team: Team; offline: boolean; large?: boolean; compact?: boolean;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = team.badgeUrl;
   return (
     <View style={[styles.badge, large && styles.largeBadge, compact && styles.compactBadge]} accessible={false}>
       {!offline && url && failedUrl !== url
         ? <Image source={{ uri: url }} style={[styles.badgeImage, large && styles.largeBadgeImage, compact && styles.compactBadgeImage]} onError={() => setFailedUrl(url)} />
-        : <Feather name="shield" size={large ? 34 : compact ? 15 : 22} color={colors.accent} />}
+        : <Feather name="shield" size={large ? 34 : compact ? 15 : 22} color={colors.crestInk} />}
     </View>
   );
 }
 
 function FavouriteButton({ team, compact }: { team: Team; compact?: boolean }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const dispatch = useAppDispatch();
   const saved = useAppSelector((state) => state.teams.favourites.some((item) => item.id === team.id));
   const disabled = useAppSelector((state) => !state.teams.favouritesReady || state.teams.saving);
@@ -54,6 +57,8 @@ export function TeamList({ saved, offline, refresh, open }: {
   refresh: () => void;
   open: (id: string) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
+  const { dark } = useAppAppearance();
   const { catalog, favourites, cacheReady, favouritesReady, refreshing, catalogError, favouritesError } =
     useAppSelector((state) => state.teams);
   const [query, setQuery] = useState('');
@@ -99,6 +104,7 @@ export function TeamList({ saved, offline, refresh, open }: {
                   accessibilityLabel={saved ? 'Search favourites' : 'Search clubs'}
                   placeholder="Club, stadium, or city"
                   placeholderTextColor={colors.muted}
+                  keyboardAppearance={dark ? 'dark' : 'light'}
                   value={query}
                   onChangeText={setQuery}
                   autoCorrect={false}
@@ -169,6 +175,7 @@ export function TeamList({ saved, offline, refresh, open }: {
 export function TeamDetails({ id, offline, openMatches }: {
   id: string; offline: boolean; openMatches: (clubId: string) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const [detail, setDetail] = useState<Team | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -235,6 +242,7 @@ export function TeamDetails({ id, offline, openMatches }: {
 function ClubFact({ icon, label, value }: {
   icon: 'flag' | 'map-pin' | 'calendar'; label: string; value: string;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.fact}>
       <Feather name={icon} size={18} color={colors.accent} />
@@ -246,7 +254,7 @@ function ClubFact({ icon, label, value }: {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, gap: spacing.lg, width: '100%', maxWidth: 760, alignSelf: 'center' },
   directory: { gap: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
@@ -260,13 +268,13 @@ const styles = StyleSheet.create({
   mastheadShade: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(12, 22, 18, 0.12)',
     backgroundImage: 'linear-gradient(90deg, rgba(12, 22, 18, 0.88) 0%, rgba(12, 22, 18, 0.42) 52%, rgba(12, 22, 18, 0) 100%)' },
   wideMastheadShade: { backgroundImage: 'linear-gradient(90deg, #101D17 0%, #101D17 23%, rgba(16, 29, 23, 0.66) 44%, rgba(16, 29, 23, 0) 76%)' },
-  mastheadTitle: { color: colors.onAccent, fontSize: 37, letterSpacing: -1.4, textShadowColor: 'rgba(0,0,0,0.42)',
+  mastheadTitle: { color: colors.onPitch, fontSize: 37, letterSpacing: -1.4, textShadowColor: 'rgba(0,0,0,0.42)',
     textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 },
   wideMastheadTitle: { fontSize: 49, letterSpacing: -2 },
   mastheadSearch: { width: '100%', maxWidth: 394, borderColor: 'transparent' },
   section: { gap: spacing.sm },
   header: { borderRadius: 14, backgroundColor: colors.pitch, padding: spacing.xl, gap: spacing.sm },
-  headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },
+  headerTitle: { color: colors.onPitch, fontSize: fontSize.heading, fontWeight: '700' },
   heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
   search: { minHeight: touchTarget, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md },
   searchInput: { flex: 1, minHeight: touchTarget, color: colors.text, fontSize: fontSize.body, paddingRight: spacing.sm },
@@ -294,7 +302,7 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, gap: spacing.xs },
   clubName: { color: colors.text, fontSize: 16, fontWeight: '700' },
   clubGround: { color: colors.muted, fontSize: 13 },
-  badge: { width: 44, height: 44, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 44, height: 44, borderRadius: 10, backgroundColor: colors.crestSurface, alignItems: 'center', justifyContent: 'center' },
   badgeImage: { width: 32, height: 32, resizeMode: 'contain' },
   largeBadge: { width: 74, height: 74, borderRadius: 16 },
   largeBadgeImage: { width: 54, height: 54 },

@@ -6,6 +6,9 @@ The Touchline sign-in screen uses a [CC0 football photograph](https://commons.wi
 by Peter Glaser. The Discover background uses a [CC0 night match photo](https://commons.wikimedia.org/wiki/File:Soccer_at_night_(Unsplash).jpg)
 by Abigail Keenan. Both images are bundled with the app.
 
+Use the appearance icon beside the sign-in heading or in the signed-in header
+to choose Light, Dark, or System. The choice is saved on the device.
+
 ## Run locally
 
 From this folder, run:
