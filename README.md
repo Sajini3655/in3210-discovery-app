@@ -33,13 +33,10 @@ and checks TheSportsDB for newer results and kickoff changes in nearby
 matchdays. It saves fixtures and scores with the catalogue for offline
 viewing after the first successful refresh. Kickoff times are shown in UK time.
 
-Discover shows the next Premier League fixture above the club directory.
-Tap either club crest or name to open its profile and Match centre.
-
 The Matchday tab brings the whole league schedule into one date selector.
 It opens on today or the next matchday, displays kickoff times or full-time
 scores, and can filter to matches involving saved clubs. It uses the same
-cached schedule as Discover and Match centre.
+cached schedule as the club Match centre.
 
 The Table tab uses [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
 for all 20 clubs' positions, points and goal difference. Last-five form

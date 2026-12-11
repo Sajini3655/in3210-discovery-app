@@ -1,12 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { colors, fontSize, spacing, touchTarget } from '../../theme';
 import { loadTeam, type Team } from './api';
 import { filterAndSortClubs, type ClubSort } from './catalog';
 import { leagueToday, selectClubMatches, type ClubMatch } from './matches';
-import { groupLeagueMatches, type LeagueMatch } from './matchday';
 import { saveFavourite } from './state';
 
 export function TeamBadge({ team, offline, large, compact }: {
@@ -60,8 +59,6 @@ export function TeamList({ saved, offline, refresh, open }: {
   const [sort, setSort] = useState<ClubSort>('name');
   const source = saved ? favourites : catalog;
   const teams = filterAndSortClubs(source, query, sort);
-  const today = leagueToday();
-  const featured = useMemo(() => saved ? undefined : selectNextFixture(catalog, today), [saved, catalog, today]);
   const loading = !cacheReady || refreshing;
   const empty = source.length && query.trim() ? 'No clubs match your search.'
     : saved
@@ -79,7 +76,6 @@ export function TeamList({ saved, offline, refresh, open }: {
       onRefresh={saved || offline ? undefined : refresh}
       ListHeaderComponent={
         <View style={styles.directoryHeader}>
-          {featured && <FeaturedFixture fixture={featured} offline={offline} open={open} />}
           <Text accessibilityRole="header" style={styles.directoryTitle}>{saved ? 'Favourites' : 'Clubs'}</Text>
           {source.length > 0 && (
             <View style={styles.controls}>
@@ -151,42 +147,6 @@ export function TeamList({ saved, offline, refresh, open }: {
         </View>
       )}
     />
-  );
-}
-
-function selectNextFixture(catalog: Team[], today: string): LeagueMatch | undefined {
-  const groups = groupLeagueMatches(catalog);
-  for (const day of [...groups.keys()].sort()) {
-    if (day < today) continue;
-    const fixture = groups.get(day)?.find(({ match }) => !match.score);
-    if (fixture) return fixture;
-  }
-}
-
-function FeaturedFixture({ fixture: { home, away, match }, offline, open }: {
-  fixture: LeagueMatch; offline: boolean; open: (id: string) => void;
-}) {
-  return (
-    <View style={styles.fixture}>
-      <View style={styles.fixtureHeader}>
-        <Text accessibilityRole="header" style={styles.fixtureHeading}>Next fixture</Text>
-        <Text style={styles.fixtureMeta}>
-          {matchDate.format(new Date(`${match.date}T00:00:00Z`))}
-          {match.time ? ` · ${match.time} UK` : ' · Time TBC'}
-        </Text>
-      </View>
-      <View style={styles.fixtureTeams}>
-        {[home, away].map((team) => (
-          <Pressable key={team.id} accessibilityRole="button" accessibilityLabel={`Open ${team.title} club profile`}
-            onPress={() => open(team.id)} style={({ pressed }) => [styles.fixtureTeam, pressed && styles.pressed]}>
-            <TeamBadge team={team} offline={offline} />
-            <Text style={styles.fixtureName}>{team.title}</Text>
-            <Text style={styles.fixtureMeta}>{team.id === home.id ? 'Home' : 'Away'}</Text>
-          </Pressable>
-        ))}
-        <View pointerEvents="none" style={styles.fixtureDivider} />
-      </View>
-    </View>
   );
 }
 
@@ -328,14 +288,6 @@ const styles = StyleSheet.create({
   header: { borderRadius: 14, backgroundColor: colors.pitch, padding: spacing.xl, gap: spacing.sm },
   headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },
   heroCopy: { color: colors.onPitchMuted, fontSize: fontSize.body },
-  fixture: { borderRadius: 14, backgroundColor: colors.pitch, padding: spacing.lg, gap: spacing.lg },
-  fixtureHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  fixtureHeading: { color: colors.onAccent, fontSize: 16, fontWeight: '700' },
-  fixtureMeta: { color: colors.onPitchMuted, fontSize: 13, fontVariant: ['tabular-nums'] },
-  fixtureTeams: { flexDirection: 'row', alignItems: 'stretch' },
-  fixtureTeam: { flex: 1, alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
-  fixtureName: { color: colors.onAccent, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  fixtureDivider: { position: 'absolute', width: 1, left: '50%', top: 0, bottom: 0, backgroundColor: '#69583C' },
   controls: { gap: spacing.sm },
   search: { minHeight: touchTarget, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.md },
   searchInput: { flex: 1, minHeight: touchTarget, color: colors.text, fontSize: fontSize.body, paddingRight: spacing.sm },
