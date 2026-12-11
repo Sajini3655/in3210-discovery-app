@@ -7,6 +7,8 @@ import { loadTeam, type Team } from './api';
 import { filterAndSortClubs, type ClubSort } from './catalog';
 import { saveFavourite } from './state';
 
+const nightMatchPhoto = require('../../assets/touchline-night-match.jpg');
+
 export function TeamBadge({ team, offline, large, compact }: {
   team: Team; offline: boolean; large?: boolean; compact?: boolean;
 }) {
@@ -80,10 +82,18 @@ export function TeamList({ saved, offline, refresh, open }: {
       onRefresh={saved || offline ? undefined : refresh}
       ListHeaderComponent={
         <View style={styles.directoryHeader}>
-          <View style={!saved && styles.directoryMasthead}>
-            <Text accessibilityRole="header" style={[styles.directoryTitle, !saved && styles.mastheadTitle]}>{saved ? 'Favourites' : 'Clubs'}</Text>
+          <View style={!saved && [styles.directoryMasthead, columns === 2 && styles.wideMasthead]}>
+            {!saved && (
+              <>
+                <Image source={nightMatchPhoto} resizeMode="cover" accessible={false}
+                  style={[styles.mastheadPhoto, columns === 2 && styles.wideMastheadPhoto]} />
+                <View pointerEvents="none" style={[styles.mastheadShade, columns === 2 && styles.wideMastheadShade]} />
+              </>
+            )}
+            <Text accessibilityRole="header" style={[styles.directoryTitle, !saved && styles.mastheadTitle,
+              !saved && columns === 2 && styles.wideMastheadTitle]}>{saved ? 'Favourites' : 'Clubs'}</Text>
             {source.length > 0 && (
-              <View style={styles.search}>
+              <View style={[styles.search, !saved && styles.mastheadSearch]}>
                 <Feather name="search" size={19} color={colors.accent} />
                 <TextInput
                   accessibilityLabel={saved ? 'Search favourites' : 'Search clubs'}
@@ -242,8 +252,18 @@ const styles = StyleSheet.create({
   directory: { gap: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   directoryHeader: { gap: spacing.sm, paddingBottom: spacing.sm },
   directoryTitle: { color: colors.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
-  directoryMasthead: { backgroundColor: colors.pitch, borderRadius: 14, padding: spacing.lg, gap: spacing.md },
-  mastheadTitle: { color: colors.onAccent, fontSize: 32, letterSpacing: -0.9 },
+  directoryMasthead: { backgroundColor: '#101D17', borderRadius: 14, padding: spacing.lg, gap: spacing.md, minHeight: 178,
+    justifyContent: 'flex-end', overflow: 'hidden' },
+  wideMasthead: { minHeight: 224, padding: spacing.xl, borderRadius: 18 },
+  mastheadPhoto: { position: 'absolute', top: 0, right: 0, width: '100%', height: '100%' },
+  wideMastheadPhoto: { width: '76%' },
+  mastheadShade: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(12, 22, 18, 0.12)',
+    backgroundImage: 'linear-gradient(90deg, rgba(12, 22, 18, 0.88) 0%, rgba(12, 22, 18, 0.42) 52%, rgba(12, 22, 18, 0) 100%)' },
+  wideMastheadShade: { backgroundImage: 'linear-gradient(90deg, #101D17 0%, #101D17 23%, rgba(16, 29, 23, 0.66) 44%, rgba(16, 29, 23, 0) 76%)' },
+  mastheadTitle: { color: colors.onAccent, fontSize: 37, letterSpacing: -1.4, textShadowColor: 'rgba(0,0,0,0.42)',
+    textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 5 },
+  wideMastheadTitle: { fontSize: 49, letterSpacing: -2 },
+  mastheadSearch: { width: '100%', maxWidth: 394, borderColor: 'transparent' },
   section: { gap: spacing.sm },
   header: { borderRadius: 14, backgroundColor: colors.pitch, padding: spacing.xl, gap: spacing.sm },
   headerTitle: { color: colors.onAccent, fontSize: fontSize.heading, fontWeight: '700' },

@@ -3,7 +3,8 @@
 IN3210 Assignment 2 for index 234204R.
 
 The Touchline sign-in screen uses a [CC0 football photograph](https://commons.wikimedia.org/wiki/File:Adidas_soccer_ball_on_a_grass_pitch_(Unsplash).jpg)
-by Peter Glaser.
+by Peter Glaser. The Discover background uses a [CC0 night match photo](https://commons.wikimedia.org/wiki/File:Soccer_at_night_(Unsplash).jpg)
+by Abigail Keenan. Both images are bundled with the app.
 
 ## Run locally
 
