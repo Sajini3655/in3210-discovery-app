@@ -1,103 +1,202 @@
-# Discovery App
+# Touchline
 
-IN3210 Assignment 2 for index 234204R.
+Touchline is a football discovery app for **IN3210 Mobile Applications
+Development, Assignment 2**.
 
-The Touchline sign-in screen uses a [CC0 football photograph](https://commons.wikimedia.org/wiki/File:Adidas_soccer_ball_on_a_grass_pitch_(Unsplash).jpg)
-by Peter Glaser. The Discover background uses a [CC0 night match photo](https://commons.wikimedia.org/wiki/File:Soccer_at_night_(Unsplash).jpg)
-by Abigail Keenan. Both images are bundled with the app.
+| Assignment detail | Value |
+| --- | --- |
+| Student index | 234204R |
+| Domain | Sports |
+| Compulsory twist | Offline-first club catalogue and saved data |
+| Selected bonus | Persistent light/dark mode |
 
-Use the appearance icon beside the sign-in heading or in the signed-in header
-to choose Light, Dark, or System. The choice is saved on the device.
+The app helps fans discover Premier League clubs, view club details and
+fixtures, follow the league table, and keep a personal favourites list.
 
-## Run locally
+## Features
 
-From this folder, run:
+- DummyJSON sign-in, client-validated forms, and simulated registration.
+- Discover and search 20 Premier League clubs; sort by name or founding year.
+- Club details, fixtures and results, standings, and persistent favourites.
+- Cached club, fixture, standings, and favourites data with an offline banner.
+- Light/dark preference saved across application restarts.
+- Mobile sessions stored with Expo SecureStore; browser sessions are memory-only.
+
+## Setup
+
+Use Node.js 22.13 or later with Expo SDK 58. The app uses React Native,
+TypeScript, React Navigation, Redux Toolkit, AsyncStorage, and Expo SecureStore.
+From the project directory:
 
 ```powershell
 npm install
 npm run typecheck
 npm run lint
-npm test
+npm test -- --runInBand
 npm start
 ```
 
-Use Node.js 22.13 or later and Expo Go for SDK 58. For a physical iPhone,
-sign in to the same Expo account in Expo Go and in the CLI with
-`npx expo login` before starting the server. Keep your computer and phone
-on the same Wi-Fi network and scan the terminal QR code.
+For the browser preview, run `npm run web`. To start the native development
+server, run `npm start`. To use Expo Go, sign in with the
+same Expo account in the CLI and the app, connect both devices to the same
+Wi-Fi network, then scan the terminal QR code.
 
-## Current scope
-
-Index 234204R maps to Sports and the offline-first twist. Discover derives
-all 20 clubs from the free [OpenFootball 2026–27 Premier League fixture feed](https://github.com/openfootball/football.json/blob/master/2026-27/en.1.json).
-The in-app club facts support stadium and location search and founding-year
-sorting, including offline. Opening a club fetches its fuller profile from
-TheSportsDB. The heart button saves the club to Favourites.
-
-The Matchday tab brings the whole league schedule into one date selector.
-It opens on today or the next matchday, displays kickoff times or full-time
-scores, and can filter to matches involving saved clubs. From a club profile,
-**Fixtures & results** opens Matchday on that club's schedule. **Show all
-clubs** clears the filter.
-
-The app uses OpenFootball fixtures and checks TheSportsDB for newer results
-and kickoff changes in nearby matchdays. It saves fixtures and scores with the
-catalogue for offline viewing after the first successful refresh. Kickoff
-times are shown in UK time.
-
-The Table tab uses [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
-for all 20 clubs' positions, points and goal difference. Last-five form
-comes from the [Open Matchday results feed](https://github.com/oladeeayo/open-matchday)
-and reads left to right, oldest to newest. Favourites are highlighted using
-the locally saved club IDs. After a successful sync the table is saved for
-offline use and shows the snapshot timestamp.
-
-The last successful list, its refresh time, and independent snapshots of saved
-clubs are kept in AsyncStorage. Matchday shows when the schedule was saved
-while offline. Expo Network drives the offline banner and triggers a
-catalogue refresh when connectivity returns. A Feather shield stands in
-for remote badges when offline.
-
-To check offline behaviour on a device, load Discover and Table online and
-save a club. Turn on airplane mode and reopen the app. Check the banner,
-the saved club's details, the Matchday schedule and the highlighted league
-table row. Reconnect to refresh the data.
-
-Select **Fill in demo credentials** on the sign-in screen to try the
-DummyJSON demo account. Registration uses DummyJSON's simulated user
-endpoint. The service does not keep newly registered accounts, so use a
-pre-existing demo account for sign-in.
-
-Expo SecureStore keeps the mobile session in Keychain or Keystore. Browser
-sessions live in memory and require sign-in again after a reload. To open
-the browser preview locally, run `npm run web`.
+On the sign-in screen, choose **Demo login** to fill the public DummyJSON demo
+account (`emilys` / `emilyspass`). Registration calls DummyJSON's simulated
+user-creation endpoint; it does not persist a new account. After registration,
+sign in with an existing DummyJSON demo account.
 
 ## Architecture
 
-- `App.tsx` provides the typed React Navigation stack and bottom tabs.
-- `features/auth` holds the sign-in and registration screen and session storage.
-- `features/teams` contains API requests, team screens, and Redux state and thunks.
-- `store.ts` exposes the typed Redux hooks. `theme.ts` defines colours, typography and spacing.
+- `App.tsx` owns session restoration, connectivity, typed React Navigation
+  stacks, and the bottom-tab navigator.
+- `features/auth/` contains the login/registration UI and session handling.
+- `features/teams/` contains club APIs, canonical club metadata, fixtures,
+  screens, and catalogue/favourites Redux state.
+- `features/standings/` contains standings APIs, screen, and cached state.
+- `store.ts` defines the Redux Toolkit store and typed hooks.
+- `theme.ts` centralizes shared application tokens and the separate cinematic
+  authentication palette.
+
+Redux Toolkit and Redux Thunks keep asynchronous API/storage work out of the
+screens. Reducers retain the last successful snapshot when a network refresh
+fails, and favourite changes are applied only after their storage write
+succeeds.
+
+The root stack presents Sign in or the signed-in Club Tabs navigator. Tabs
+provide Discover, Favourites, Matchday, and Standings; club profiles are opened
+as a stack-level Details route so a profile can also navigate to filtered
+fixtures.
+
+## Data sources and offline-first design
+
+- [OpenFootball's 2026–27 Premier League fixtures](https://github.com/openfootball/football.json/blob/master/2026-27/en.1.json)
+  provide the club roster and base schedule.
+- [TheSportsDB](https://www.thesportsdb.com/) supplements match updates and
+  club profiles, imagery, and crests.
+- [ESPN standings](https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings)
+  provide league positions, points, and goal difference. Last-five form is
+  derived from the [Open Matchday results feed](https://github.com/oladeeayo/open-matchday).
+
+The app stores the last successful club catalogue and its fixtures, the
+standings snapshot, favourites, and fetched full club profiles separately in
+AsyncStorage. Full details are cached by club ID when opened or when a club is
+saved as a favourite, restored offline, and copied into a saved favourite when
+available. Favourites are checked on startup and after connectivity returns;
+missing complete profiles are fetched with bounded concurrency, while valid
+cached profiles prevent duplicate requests. A favourite added offline is saved
+immediately and backfilled automatically after reconnection, even after an
+application restart. A missing or fallback description never replaces a
+previously cached full history. On startup, valid snapshots are restored before
+refresh. Invalid JSON or malformed snapshots are rejected safely; malformed
+nested match entries are dropped.
+Network failures do not replace saved data. Expo Network shows the offline
+banner and requests a refresh when connectivity returns. A device check should
+load the app once online, then enable airplane mode and verify the saved
+catalogue, fixtures, standings, favourites, and previously opened club
+histories remain available.
+
+Club IDs, founding years, home grounds, and locations come from the local
+`clubProfiles` dataset so search, sorting, and details remain useful offline.
+The year and ground corrections for Arsenal, AFC Bournemouth, and Brentford
+were checked against their [official Arsenal history](https://www.arsenal.com/feature/how-were-arsenal-fc-formed-aG9nR0s038Nt),
+[AFC Bournemouth club history](https://www.afcb.co.uk/club/history/club-history),
+and [Brentford stadium information](https://www.brentfordfc.com/en/gtech-community-stadium).
+Provider profile text and imagery remain supplemental to those canonical
+facts.
+
+Expo SecureStore stores native sessions in the platform Keychain or Keystore.
+Tokens are not stored in AsyncStorage. Web sign-in state is held in memory and
+is intentionally lost on reload. Session expiry and logout clear the native
+session. The light/dark preference is independently persisted in AsyncStorage
+and restored before the application screens render.
 
 ## Key decisions
 
-- Redux Toolkit thunks coordinate API and AsyncStorage calls. The reducer keeps the last successful list visible when a refresh fails and applies favourite changes only after storage succeeds.
-- The details route receives a team ID. It requests current details and uses the cached club or saved snapshot while offline.
-- Favourites are stored independently of the last catalog response so a club remains saved when it falls out of that list.
-
-The Jest tests cover search and sort, ID-based removal, and preservation
-of catalogue and favourites data when a network or storage operation
-fails.
+1. Persist the catalogue, favourites, and standings as independent snapshots,
+   so a failed refresh or changing API roster cannot erase saved offline data.
+2. Pass only a club ID to the details route; restore the per-club detail cache
+   and use the canonical profile as a fallback, especially offline.
+3. Keep registration simulated to match the assignment constraint and use
+   SecureStore only for native authentication sessions.
+4. Cache full club details separately by club ID; prefetch only incomplete
+   favourites on startup/reconnection, with bounded concurrency, instead of
+   downloading every club history at launch.
 
 ## Screenshots
 
-These screenshots show the original browser preview at a phone-sized viewport.
-The Offline screenshot uses a simulated offline signal in the browser.
+The following captures are from the browser preview at a 390 × 844 mobile
+viewport. The offline capture uses browser-emulated connectivity and is not
+native-device evidence.
 
 | Sign in | Discover | Club details |
 | --- | --- | --- |
-| <img src="docs/screenshots/sign-in.jpg" alt="Sign-in form" width="230"> | <img src="docs/screenshots/discover.jpg" alt="Premier League club catalogue" width="230"> | <img src="docs/screenshots/details.jpg" alt="Arsenal club details" width="230"> |
+| <img src="docs/screenshots/sign-in.jpg" alt="Touchline sign-in screen" width="230"> | <img src="docs/screenshots/discover.jpg" alt="Premier League club catalogue" width="230"> | <img src="docs/screenshots/details.jpg" alt="Club details" width="230"> |
 
-| Favourites | Offline |
+| Favourites | Offline-first |
 | --- | --- |
-| <img src="docs/screenshots/favourites.jpg" alt="Arsenal saved in Favourites" width="230"> | <img src="docs/screenshots/offline.jpg" alt="Offline banner above the saved club catalogue" width="230"> |
+| <img src="docs/screenshots/favourites.jpg" alt="Saved clubs in Favourites" width="230"> | <img src="docs/screenshots/offline.jpg" alt="Offline banner and cached clubs" width="230"> |
+
+| Matchday | Dark mode |
+| --- | --- |
+| <img src="docs/screenshots/matchday.jpg" alt="Premier League matchday fixtures" width="230"> | <img src="docs/screenshots/dark-mode.jpg" alt="Touchline in dark mode" width="230"> |
+
+| Standings |
+| --- |
+| <img src="docs/screenshots/standings.jpg" alt="Premier League standings" width="230"> |
+
+## Image sources and licensing
+
+- The authentication tunnel photograph is by [Abigail Keenan](https://unsplash.com/photos/four-people-standing-near-gray-concrete-wall-during-daytie-kGoHnMl01z0)
+  and is distributed under the [Unsplash License](https://unsplash.com/license).
+- The generic night-match fallback is by Abigail Keenan and is
+  [CC0](https://commons.wikimedia.org/wiki/File:Soccer_at_night_(Unsplash).jpg).
+- The generic stadium banner is by [Teo Zac](https://unsplash.com/photos/t_FxGsyebD8)
+  under the Unsplash License. It is not presented as a club's own stadium.
+- The empty-favourites football image is by Peter Glaser and is
+  [CC0](https://commons.wikimedia.org/wiki/File:Adidas_soccer_ball_on_a_grass_pitch_(Unsplash).jpg).
+- Club hero images and crests may be served remotely by TheSportsDB or ESPN.
+  Their availability and redistribution terms can vary; confirm current
+  provider and underlying image rights before republishing those assets.
+
+## Tests and validation
+
+Run the TypeScript check, ESLint, Jest suite, and whitespace check with:
+
+```powershell
+npm run typecheck
+npm run lint
+npm test -- --runInBand
+npx expo-doctor
+npx expo export --platform all --output-dir dist
+git diff --check
+```
+
+Final validation results for this revision:
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm run lint` | Pass |
+| `npm test -- --runInBand` | Pass — 8 suites, 40 tests |
+| `npx expo-doctor` | Pass — 20/20 checks |
+| `npx expo export --platform all --output-dir dist` | Pass — web, iOS, and Android bundles |
+| `git diff --check` | Pass |
+
+The Jest suite covers session persistence, catalogue and standings cache
+recovery, club metadata and detail persistence, favourite detail prefetch,
+fixtures, search, sorting, and offline behavior.
+
+## Known limitations
+
+- Registration is simulated and does not create a durable account.
+- Club profiles, fixture updates, and standings require network access for
+  their first successful load; cached data is limited to previously saved
+  snapshots.
+- Browser sessions are memory-only. SecureStore behavior must be confirmed on
+  iOS and Android devices.
+- API-backed screens depend on their providers being available for initial
+  loads and refreshes.
+- Browser-emulated offline checks do not replace airplane-mode testing on a
+  physical device. No native test or demo-video recording is represented by
+  these screenshots.

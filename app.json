@@ -1,8 +1,7 @@
 {
   "expo": {
-    "name": "Discovery App",
+    "name": "Touchline",
     "slug": "discovery-app",
-    "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
       "expo-secure-store"
