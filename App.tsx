@@ -3,20 +3,20 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, DefaultTheme, NavigationContainer, type NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNetworkState } from 'expo-network';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
-import { AppearanceButton, AppearanceProvider, useAppAppearance, useThemedStyles } from './appearance';
+import { Notice, TouchlineMark } from './components/ui';
 import { AuthScreen } from './features/auth/AuthScreen';
 import { clearSession, restoreSession, type Session } from './features/auth/session';
 import { StandingsScreen } from './features/standings/StandingsScreen';
 import { refreshStandings, restoreStandings } from './features/standings/state';
 import { MatchdayScreen } from './features/teams/MatchdayScreen';
 import { TeamDetails, TeamList } from './features/teams/TeamScreens';
-import { refreshCatalog, restoreCatalog, restoreFavourites } from './features/teams/state';
+import { prefetchFavouriteDetails, refreshCatalog, restoreCatalog, restoreFavourites } from './features/teams/state';
 import { store, useAppDispatch, useAppSelector } from './store';
-import { fontSize, spacing, touchTarget, type ThemeColors } from './theme';
+import { ThemeProvider, authTheme, useTheme, fontSize, radius, spacing, touchTarget, type ThemeColors } from './theme';
 
 type RootRoutes = {
   SignIn: undefined;
@@ -27,30 +27,40 @@ type RootRoutes = {
 type TabRoutes = { Discover: undefined; Matchday: { clubId?: string } | undefined; Table: undefined; Favourites: undefined };
 const Stack = createNativeStackNavigator<RootRoutes>();
 const Tabs = createBottomTabNavigator<TabRoutes>();
-const tabIcons = { Discover: 'compass', Matchday: 'calendar', Table: 'list', Favourites: 'heart' } as const;
+const tabIcons = { Discover: 'compass', Matchday: 'calendar', Table: 'bar-chart-2', Favourites: 'heart' } as const;
 export default function App() {
   return (
     <Provider store={store}>
-      <SafeAreaProvider>
-        <AppearanceProvider>
+      <ThemeProvider>
+        <SafeAreaProvider>
           <AppNavigation />
-        </AppearanceProvider>
-      </SafeAreaProvider>
+        </SafeAreaProvider>
+      </ThemeProvider>
     </Provider>
   );
 }
 
 function AppNavigation() {
-  const { colors, styles } = useThemedStyles(createStyles);
-  const { dark } = useAppAppearance();
-  const navigationTheme = useMemo(() => {
-    const base = dark ? DarkTheme : DefaultTheme;
-    return { ...base, colors: { ...base.colors, background: colors.background, card: colors.surface,
-      primary: colors.accent, text: colors.text, border: colors.border } };
-  }, [colors, dark]);
+  const { mode, colors, toggleTheme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const styles = createStyles(colors);
+  const navigationTheme = {
+    ...(mode === 'dark' ? DarkTheme : DefaultTheme),
+    dark: mode === 'dark',
+    colors: {
+      ...(mode === 'dark' ? DarkTheme.colors : DefaultTheme.colors),
+      background: colors.background,
+      card: colors.surface,
+      primary: colors.accent,
+      text: colors.text,
+      border: colors.border,
+    },
+  };
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [sessionError, setSessionError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +69,7 @@ function AppNavigation() {
     }).catch(() => {
       if (!active) return;
       setSessionError('Could not restore your session. Please sign in again.');
+      setSessionExpired(false);
       setSession(null);
     });
     return () => { active = false; };
@@ -69,6 +80,8 @@ function AppNavigation() {
     const timeout = setTimeout(() => {
       setSession(null);
       setSessionError('Your session expired. Please sign in again.');
+      setSessionExpired(true);
+      setAccountMenuOpen(false);
     }, Math.max(0, session.expiresAt - Date.now()));
     return () => clearTimeout(timeout);
   }, [session]);
@@ -77,6 +90,7 @@ function AppNavigation() {
     if (signingOut) return;
     setSigningOut(true);
     setSessionError('');
+    setSessionExpired(false);
     try {
       await clearSession();
       setSession(null);
@@ -103,6 +117,11 @@ function AppNavigation() {
   }, [dispatch]);
 
   useEffect(() => {
+    if (!signedIn || offline || !favouritesReady) return;
+    void dispatch(prefetchFavouriteDetails());
+  }, [dispatch, signedIn, offline, favouritesReady]);
+
+  useEffect(() => {
     if (!signedIn || offline || !cacheReady) return;
     const task = dispatch(refreshCatalog());
     return () => task.abort();
@@ -115,39 +134,80 @@ function AppNavigation() {
   }, [dispatch, signedIn, offline, tableReady, tableRequest]);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
-      {sessionError && <Text accessibilityRole="alert" style={[styles.notice, styles.body]}>{sessionError}</Text>}
-      {session === undefined ? <Text style={[styles.notice, styles.body]}>Restoring session…</Text> : (
+    <SafeAreaView style={[styles.screen, !session && styles.authScreen]}
+      edges={session ? ['top', 'left', 'right'] : ['top']}>
+      <StatusBar barStyle={!session || mode === 'dark' ? 'light-content' : 'dark-content'} />
+      {sessionError ? (
+        <View style={styles.globalNotice}>
+          <Notice message={sessionError} tone="error"
+            onDismiss={sessionExpired ? () => {
+              setSessionError('');
+              setSessionExpired(false);
+            } : undefined} />
+        </View>
+      ) : null}
+      {session === undefined ? <Text style={[styles.loading, styles.body]}>Restoring session…</Text> : (
         <>
           {session && (
             <>
               <View style={styles.account}>
                 <View style={styles.wordmark}>
-                  <Feather name="flag" size={17} color={colors.accent} />
+                  <TouchlineMark />
                   <Text style={styles.brand}>Touchline</Text>
                 </View>
-                <Text numberOfLines={1} style={styles.accountName}>{session.name}</Text>
-                <AppearanceButton />
-                <Pressable accessibilityRole="button" disabled={signingOut} onPress={() => void signOut()} style={styles.button}>
-                  <Text style={styles.link}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
+                <View style={styles.accountSpacer} />
+                <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`}
+                  onPress={toggleTheme} style={styles.themeButton}>
+                  <Feather name={mode === 'light' ? 'moon' : 'sun'} size={20} color={colors.accent} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Account menu for ${session.name}`}
+                  accessibilityState={{ expanded: accountMenuOpen }} onPress={() => setAccountMenuOpen(true)}
+                  style={styles.avatar}>
+                  <View style={styles.avatarCircle}>
+                    <Text style={styles.avatarText}>{session.name.trim().charAt(0).toUpperCase() || 'T'}</Text>
+                  </View>
                 </Pressable>
               </View>
-              {offline && <Text accessibilityRole="alert" style={[styles.notice, styles.body]}>Offline · Showing saved data</Text>}
-              {favouritesError ? (
-                <View style={styles.notice}>
-                  <Text accessibilityRole="alert" style={styles.body}>{favouritesError}</Text>
-                  {!favouritesReady && (
-                    <Pressable accessibilityRole="button" onPress={() => void dispatch(restoreFavourites())} style={styles.button}>
-                      <Text style={styles.link}>Try again</Text>
+              <Modal visible={accountMenuOpen} transparent animationType="fade"
+                onRequestClose={() => setAccountMenuOpen(false)}>
+                <View style={styles.menuLayer}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Close account menu"
+                    onPress={() => setAccountMenuOpen(false)} style={StyleSheet.absoluteFill} />
+                  <View style={[styles.accountMenu, { top: insets.top + 56 }]}>
+                    <Text numberOfLines={1} style={styles.menuName}>{session.name}</Text>
+                    <Text style={styles.menuDetail}>Touchline account</Text>
+                    <View style={styles.menuDivider} />
+                    <Pressable accessibilityRole="button" accessibilityLabel={signingOut ? 'Signing out' : 'Sign out'}
+                      disabled={signingOut} onPress={() => {
+                        setAccountMenuOpen(false);
+                        void signOut();
+                      }} style={styles.signOut}>
+                      <Feather name="log-out" size={16} color={colors.text} />
+                      <Text style={styles.signOutText}>{signingOut ? 'Signing out…' : 'Sign out'}</Text>
                     </Pressable>
-                  )}
+                  </View>
+                </View>
+              </Modal>
+              {offline ? (
+                <View style={styles.globalNotice}><Notice message="Offline · Showing saved data" /></View>
+              ) : null}
+              {favouritesError ? (
+                <View style={styles.globalNotice}>
+                  <Notice message={favouritesError} tone="error"
+                    actionLabel={!favouritesReady ? 'Retry' : undefined}
+                    onAction={!favouritesReady ? () => void dispatch(restoreFavourites()) : undefined} />
                 </View>
               ) : null}
             </>
           )}
           <NavigationContainer theme={navigationTheme}>
-            <Stack.Navigator screenOptions={{ headerBackTitle: 'Back' }}>
+            <Stack.Navigator screenOptions={{
+              headerBackTitle: 'Back',
+              headerStyle: { backgroundColor: colors.surface },
+              headerTintColor: colors.text,
+              headerTitleStyle: { color: colors.text, fontSize: fontSize.title, fontWeight: '700' },
+              headerShadowVisible: false,
+            }}>
               {session ? (
                 <>
                   <Stack.Screen name="ClubTabs" options={{ headerShown: false }}>
@@ -168,8 +228,9 @@ function AppNavigation() {
                 <Stack.Screen name="SignIn" options={{ headerShown: false }}>
                   {() => <AuthScreen onSignIn={(nextSession) => {
                     setSessionError('');
+                    setSessionExpired(false);
                     setSession(nextSession);
-                  }} />}
+                  }} onToggleTheme={toggleTheme} themeMode={mode} />}
                 </Stack.Screen>
               )}
             </Stack.Navigator>
@@ -186,7 +247,9 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
   refresh: () => void;
   refreshTable: () => void;
 }) {
-  const { colors } = useAppAppearance();
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+  const insets = useSafeAreaInsets();
   const open = (teamId: string) => navigation.navigate('Details', { teamId });
 
   return (
@@ -194,10 +257,30 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
       headerShown: false,
       tabBarActiveTintColor: colors.accent,
       tabBarInactiveTintColor: colors.muted,
-      tabBarIcon: ({ color, size }) => <Feather name={tabIcons[route.name]} color={color} size={size} />,
+      tabBarStyle: {
+        height: 62 + insets.bottom,
+        paddingTop: spacing.xs,
+        paddingBottom: Math.max(insets.bottom, spacing.xs),
+        backgroundColor: colors.surface,
+        borderTopColor: colors.border,
+        borderTopWidth: StyleSheet.hairlineWidth,
+      },
+      tabBarLabelStyle: { fontSize: 11, fontWeight: '700', marginTop: 1 },
+      tabBarIcon: ({ color, size, focused }) => (
+        <View style={styles.tabIcon}>
+          <View style={[styles.activeMark, focused && styles.activeMarkSelected]} />
+          <Feather name={tabIcons[route.name]} color={color} size={size} />
+        </View>
+      ),
     })}>
       <Tabs.Screen name="Discover">
         {() => <TeamList offline={offline} open={open} refresh={refresh} />}
+      </Tabs.Screen>
+      <Tabs.Screen name="Favourites" options={{ tabBarLabel: 'Favourites' }}>
+        {({ navigation: tabNavigation }) => (
+          <TeamList saved offline={offline} open={open} refresh={refresh}
+            onDiscover={() => tabNavigation.navigate('Discover')} />
+        )}
       </Tabs.Screen>
       <Tabs.Screen name="Matchday">
         {({ route, navigation: tabNavigation }) => (
@@ -206,25 +289,72 @@ function ClubTabs({ navigation, offline, refresh, refreshTable }: {
             offline={offline} open={open} refresh={refresh} />
         )}
       </Tabs.Screen>
-      <Tabs.Screen name="Table">
+      <Tabs.Screen name="Table" options={{ tabBarLabel: 'Standings' }}>
         {() => <StandingsScreen offline={offline} open={open} refresh={refreshTable} />}
-      </Tabs.Screen>
-      <Tabs.Screen name="Favourites">
-        {() => <TeamList saved offline={offline} open={open} refresh={refresh} />}
       </Tabs.Screen>
     </Tabs.Navigator>
   );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  account: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg,
-    width: '100%', maxWidth: 760, alignSelf: 'center' },
-  wordmark: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brand: { color: colors.text, fontWeight: '800', fontSize: 20, letterSpacing: -0.5 },
-  accountName: { flex: 1, color: colors.muted, fontSize: 13, textAlign: 'right' },
-  notice: { paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, backgroundColor: colors.tint },
-  body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 24 },
-  button: { minHeight: touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
-  link: { color: colors.accent, fontWeight: '600', fontSize: fontSize.body },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    authScreen: { backgroundColor: authTheme.colors.background },
+    account: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      height: 58,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+      width: '100%',
+      maxWidth: 920,
+      alignSelf: 'center',
+    },
+    accountSpacer: { flex: 1 },
+    wordmark: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    brand: { color: colors.text, fontWeight: '700', fontSize: 17, letterSpacing: -0.4 },
+    globalNotice: { width: '100%', maxWidth: 920, alignSelf: 'center', paddingHorizontal: spacing.md, paddingTop: spacing.xs },
+    body: { color: colors.muted, fontSize: fontSize.body, lineHeight: 22 },
+    loading: { padding: spacing.lg },
+    themeButton: { minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+    avatarCircle: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.round,
+      backgroundColor: colors.tint,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    avatarText: { color: colors.accent, fontSize: fontSize.small, fontWeight: '700' },
+    menuLayer: { flex: 1 },
+    accountMenu: {
+      position: 'absolute',
+      right: spacing.md,
+      width: 220,
+      padding: spacing.md,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      shadowColor: '#000000',
+      shadowOpacity: 0.2,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 8,
+    },
+    menuName: { color: colors.text, fontSize: fontSize.body, fontWeight: '700' },
+    menuDetail: { marginTop: spacing.xxs, color: colors.muted, fontSize: fontSize.caption },
+    menuDivider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.sm },
+    signOut: { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    signOutText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
+    tabIcon: { alignItems: 'center', justifyContent: 'center', minWidth: 42, gap: spacing.xxs },
+    activeMark: { width: 18, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
+    activeMarkSelected: { backgroundColor: colors.accent },
+  });
+}

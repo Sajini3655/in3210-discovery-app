@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { clubProfiles } from '../teams/api';
 import { loadStandings, type Standing } from './api';
 
 const cacheKey = 'discovery:league-table:2026-27';
@@ -13,16 +14,36 @@ type TableState = {
   requestId?: string;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStanding(value: unknown): value is Standing {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim()
+    || typeof value.club !== 'string' || !value.club.trim()
+    || typeof value.badgeUrl !== 'string' || !/^https:\/\/\S+$/i.test(value.badgeUrl)
+    || !Number.isInteger(value.rank) || Number(value.rank) < 1 || Number(value.rank) > 20
+    || !Number.isInteger(value.points) || Number(value.points) < 0
+    || !Number.isInteger(value.goalDifference)
+    || !Array.isArray(value.form) || value.form.length > 5
+    || !value.form.every((result) => result === 'W' || result === 'D' || result === 'L')) return false;
+  return true;
+}
+
 export function readTableSnapshot(raw: string | null): TableSnapshot | null {
   if (raw === null) return null;
-  const snapshot = JSON.parse(raw);
-  if (!Number.isFinite(snapshot?.updatedAt) || snapshot.updatedAt <= 0
+  const snapshot: unknown = JSON.parse(raw);
+  if (!isRecord(snapshot) || typeof snapshot.updatedAt !== 'number'
+    || !Number.isFinite(snapshot.updatedAt) || snapshot.updatedAt <= 0
     || !Array.isArray(snapshot.rows) || snapshot.rows.length !== 20
-    || snapshot.rows.some((row: Standing) => !row || typeof row.id !== 'string' || typeof row.club !== 'string'
-      || typeof row.badgeUrl !== 'string' || !Number.isInteger(row.rank) || !Number.isInteger(row.points)
-      || !Number.isInteger(row.goalDifference) || !Array.isArray(row.form)
-      || row.form.some((result) => !['W', 'D', 'L'].includes(result)))) throw new Error('Invalid saved table');
-  return snapshot;
+    || !snapshot.rows.every(isStanding)) throw new Error('Invalid saved table');
+  const rows = snapshot.rows;
+  const expectedClubs = new Map<string, string>(clubProfiles.map(([, club, id]) => [id, club]));
+  if (rows.some(({ id, club }) => expectedClubs.get(id) !== club)
+    || new Set(rows.map(({ id }) => id)).size !== 20
+    || new Set(rows.map(({ club }) => club)).size !== 20
+    || new Set(rows.map(({ rank }) => rank)).size !== 20) throw new Error('Invalid saved table');
+  return { rows, updatedAt: snapshot.updatedAt };
 }
 
 export const restoreStandings = createAsyncThunk('standings/restore', async () =>

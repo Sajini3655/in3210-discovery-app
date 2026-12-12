@@ -6,6 +6,15 @@ const sessionMinutes = 60;
 
 export type Session = { name: string; token: string; expiresAt: number };
 
+function isSession(value: unknown): value is Session {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const session = value as Record<string, unknown>;
+  return typeof session.name === 'string' && Boolean(session.name.trim())
+    && typeof session.token === 'string' && Boolean(session.token.trim())
+    && typeof session.expiresAt === 'number' && Number.isFinite(session.expiresAt)
+    && session.expiresAt > Date.now();
+}
+
 async function post(path: string, fields: Record<string, string | number>) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -54,11 +63,14 @@ export async function restoreSession(): Promise<Session | null> {
   if (Platform.OS === 'web') return null;
   const value = await SecureStore.getItemAsync(sessionKey);
   if (!value) return null;
-  const session: Partial<Session> = JSON.parse(value);
-  if (typeof session?.name === 'string' && typeof session.token === 'string'
-    && typeof session.expiresAt === 'number' && session.expiresAt > Date.now()) {
-    return session as Session;
+  let session: unknown;
+  try {
+    session = JSON.parse(value);
+  } catch {
+    await clearSession();
+    return null;
   }
+  if (isSession(session)) return session;
   await clearSession();
   return null;
 }

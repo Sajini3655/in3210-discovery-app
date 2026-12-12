@@ -1,12 +1,16 @@
-import { expect, jest, test } from '@jest/globals';
+import { beforeEach, expect, jest, test } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { configureStore } from '@reduxjs/toolkit';
 import { clubProfiles } from '../teams/api';
 import { readRecentForm, readStandings } from './api';
+import * as standingsApi from './api';
 import { readTableSnapshot, refreshStandings, restoreStandings, standingsReducer } from './state';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
   setItem: jest.fn(),
 }));
+beforeEach(() => { jest.clearAllMocks(); });
 
 const header = 'gw,date,time,home,away,ft_home,ft_away,ft_result';
 const entries = clubProfiles.map(([, , , espnId], index) => ({
@@ -41,4 +45,35 @@ test('keeps the restored standings snapshot when a refresh fails', () => {
   const failed = standingsReducer(pending, refreshStandings.rejected(new Error('Offline'), 'refresh', undefined));
   expect(failed.snapshot).toEqual(saved);
   expect(failed.refreshing).toBe(false);
+});
+
+test('rejects malformed or structurally invalid standings snapshots', () => {
+  expect(() => readTableSnapshot('{')).toThrow();
+  const rows = readStandings(entries, new Map());
+  expect(() => readTableSnapshot(JSON.stringify({ rows: rows.slice(0, 19), updatedAt: 123 }))).toThrow(/invalid saved table/i);
+  expect(() => readTableSnapshot(JSON.stringify({
+    rows: rows.map((row, index) => index === 0 ? { ...row, form: ['X'] } : row),
+    updatedAt: 123,
+  }))).toThrow(/invalid saved table/i);
+});
+
+test('reports an invalid saved standings snapshot without leaving the screen unready', () => {
+  const state = standingsReducer(undefined, restoreStandings.rejected(new Error('Invalid saved table'), 'restore', undefined));
+  expect(state.ready).toBe(true);
+  expect(state.error).toMatch(/saved table/i);
+});
+
+test('does not replace the stored standings snapshot when the API fails', async () => {
+  const saved = { rows: readStandings(entries, new Map()), updatedAt: 123 };
+  const store = configureStore({
+    reducer: { standings: standingsReducer },
+    preloadedState: { standings: { snapshot: saved, ready: true, refreshing: false, error: '' } },
+  });
+  jest.spyOn(standingsApi, 'loadStandings').mockRejectedValueOnce(new Error('Offline'));
+
+  const result = await store.dispatch(refreshStandings());
+
+  expect(refreshStandings.rejected.match(result)).toBe(true);
+  expect(store.getState().standings.snapshot).toEqual(saved);
+  expect(AsyncStorage.setItem).not.toHaveBeenCalled();
 });

@@ -1,9 +1,9 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppSelector } from '../../store';
-import { useThemedStyles } from '../../appearance';
-import { spacing, touchTarget, type ThemeColors } from '../../theme';
+import { EmptyState, Notice, ScreenHeader } from '../../components/ui';
+import { useTheme, fontSize, radius, spacing, touchTarget, type ThemeColors } from '../../theme';
 import { TeamBadge } from './TeamScreens';
 import { groupLeagueMatches, initialMatchday, type LeagueMatch } from './matchday';
 import { leagueToday } from './matches';
@@ -17,7 +17,8 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
   offline: boolean; refresh: () => void; open: (id: string) => void;
   clubId?: string; clearClub: () => void;
 }) {
-  const { colors, styles } = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
   const { catalog, favourites, refreshing, cacheReady, catalogError, updatedAt } = useAppSelector((state) => state.teams);
   const [selected, setSelected] = useState<string>();
   const [onlyFavourites, setOnlyFavourites] = useState(false);
@@ -32,6 +33,12 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
   const matches = day ? groups.get(day) ?? [] : [];
   const club = clubId && (catalog.find(({ id }) => id === clubId) ?? favourites.find(({ id }) => id === clubId));
   const visible = !clubId && onlyFavourites ? matches.filter(({ home, away }) => savedIds.has(home.id) || savedIds.has(away.id)) : matches;
+  const loading = catalog.length === 0 && (!cacheReady || refreshing);
+  const emptyTitle = onlyFavourites ? 'No favourite fixtures this day' : offline ? 'Schedule not available offline' : 'No fixtures found';
+  const emptyDescription = onlyFavourites
+    ? favourites.length ? 'Try another matchday or save more clubs to your favourites.' : 'Save clubs to filter their upcoming matches here.'
+    : offline ? 'Connect to download the league schedule for offline use.'
+      : 'Try refreshing Discover to download the latest schedule.';
 
   return (
     <FlatList
@@ -44,24 +51,28 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListHeaderComponent={(
         <View style={styles.header}>
-          <View style={styles.toolbar}>
-            <Text accessibilityRole="header" style={styles.title}>Matchday</Text>
-            {day && <Pressable accessibilityRole="button" accessibilityLabel="Jump to today or the next matchday"
-              onPress={() => setSelected(undefined)} disabled={day === defaultDate}
-              style={[styles.today, day === defaultDate && styles.disabled]}>
-              <Text style={styles.actionText}>Today</Text>
-            </Pressable>}
-          </View>
+          <ScreenHeader title="Matchday"
+            subtitle={club ? `Fixtures for ${club.title}` : 'Premier League fixtures and results'}
+            accessory={(
+              <View style={styles.headerTools}>
+                {day ? <Pressable accessibilityRole="button" accessibilityLabel="Jump to today or the next matchday"
+                  onPress={() => setSelected(undefined)} disabled={day === defaultDate}
+                  style={[styles.today, day === defaultDate && styles.todayDisabled]}>
+                  <Text style={[styles.todayText, day === defaultDate && styles.todayDisabledText]}>Today</Text>
+                </Pressable> : null}
+              </View>
+            )} />
           {clubId && (
             <View style={styles.clubFilter}>
               <Text accessibilityLiveRegion="polite" style={styles.clubFilterName}>{club ? club.title : 'Selected club'}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear club filter" onPress={clearClub} style={styles.today}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear club filter" onPress={clearClub}
+                style={[styles.today, styles.showAll]}>
                 <Text style={styles.actionText}>Show all clubs</Text>
               </Pressable>
             </View>
           )}
           {offline && updatedAt !== null && (
-            <Text style={styles.count}>Schedule saved {new Date(updatedAt).toLocaleString()}</Text>
+            <Text style={styles.savedAt}>Saved for offline · {new Date(updatedAt).toLocaleString()}</Text>
           )}
           {day && (
             <>
@@ -103,20 +114,16 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
               </View>
             </>
           )}
-          {!day && !!catalogError && !offline && (
-            <Pressable accessibilityRole="button" onPress={refresh} style={styles.today}>
-              <Text style={styles.actionText}>Try again</Text>
-            </Pressable>
-          )}
+          {!offline && catalog.length > 0 && catalogError
+            ? <Notice message={catalogError} tone="error" actionLabel="Refresh" onAction={refresh} /> : null}
         </View>
       )}
-      ListEmptyComponent={(
-        <Text style={styles.empty}>
-          {day && onlyFavourites ? (favourites.length ? 'None of your favourites play on this date.' : 'Save a club to filter its matches here.')
-            : !cacheReady || refreshing ? 'Loading the schedule…'
-              : offline ? 'Connect once to save the match schedule.'
-                : 'No fixtures available. Refresh Discover to download the schedule.'}
-        </Text>
+      ListEmptyComponent={loading ? (
+        <View style={styles.loading}><ActivityIndicator color={colors.accent} /><Text style={styles.emptyDescription}>Loading fixtures…</Text></View>
+      ) : (
+        <EmptyState icon={onlyFavourites ? 'heart' : 'calendar'} title={emptyTitle}
+          description={emptyDescription} actionLabel={!offline && catalogError ? 'Refresh' : undefined}
+          onAction={!offline && catalogError ? refresh : undefined} />
       )}
       renderItem={({ item }) => <MatchdayRow item={item} offline={offline} today={today} favourite={savedIds.has(item.home.id) || savedIds.has(item.away.id)} open={open} />}
     />
@@ -126,13 +133,16 @@ export function MatchdayScreen({ offline, refresh, open, clubId, clearClub }: {
 function MatchdayRow({ item: { home, away, match }, offline, today, favourite, open }: {
   item: LeagueMatch; offline: boolean; today: string; favourite: boolean; open: (id: string) => void;
 }) {
-  const { styles } = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
   const score = match.date <= today ? match.score : undefined;
   const past = match.date < today;
   return (
     <View style={[styles.match, favourite && styles.savedMatch]}>
       <View style={styles.matchStatus}>
-        <Text style={[styles.matchStatusText, score && styles.completed]}>{score ? 'FT' : match.time ?? 'TBC'}</Text>
+        <Text style={[styles.matchStatusText, !score && styles.kickoffTime, score && styles.completed]}>
+          {score ? 'FT' : match.time ?? 'TBC'}
+        </Text>
         <Text style={styles.statusDetail}>{score ? 'Full-time' : past ? 'No result' : match.time ? 'UK' : 'Kickoff'}</Text>
       </View>
       <View style={styles.teams}>
@@ -150,45 +160,97 @@ function MatchdayRow({ item: { home, away, match }, offline, today, favourite, o
   );
 }
 
-const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: spacing.lg },
-  header: { gap: spacing.md, paddingBottom: spacing.sm },
-  toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  title: { color: colors.text, fontSize: 27, fontWeight: '800', letterSpacing: -0.6 },
-  today: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, alignSelf: 'flex-start' },
-  actionText: { color: colors.accent, fontSize: 13, fontWeight: '700' },
-  clubFilter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs,
-    paddingLeft: spacing.md, backgroundColor: colors.tint, borderRadius: 8 },
-  clubFilterName: { flexShrink: 1, paddingVertical: spacing.sm, color: colors.text, fontSize: 15, fontWeight: '800' },
-  calendar: { backgroundColor: colors.pitch, borderRadius: 14, padding: spacing.sm },
-  calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
-  selectedDate: { color: colors.onPitch, textAlign: 'center', flex: 1, fontSize: 16, fontWeight: '700' },
-  dateStrip: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, marginTop: spacing.xs },
-  date: { flex: 1, minHeight: touchTarget, justifyContent: 'center', alignItems: 'center', gap: 2, borderRadius: 8, paddingVertical: spacing.xs },
-  day: { color: colors.onPitchMuted, fontSize: 11, fontWeight: '600' },
-  dateNumber: { color: colors.onPitch, fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  activeDate: { backgroundColor: colors.tint },
-  activeDateText: { color: colors.text, fontWeight: '800', textAlign: 'center' },
-  disabled: { opacity: 0.45 },
-  count: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-  filter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: touchTarget,
-    paddingHorizontal: spacing.md, borderRadius: 8, borderWidth: 1, borderColor: colors.border },
-  activeFilter: { backgroundColor: colors.accent, borderColor: colors.accent },
-  activeFilterText: { color: colors.onAccent, fontSize: 13, fontWeight: '700' },
-  empty: { color: colors.muted, fontSize: 15, padding: spacing.md, lineHeight: 22 },
-  separator: { height: spacing.sm },
-  match: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10,
-    borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, paddingHorizontal: spacing.sm },
-  savedMatch: { borderLeftColor: colors.accent },
-  matchStatus: { width: 62, alignItems: 'center', gap: spacing.xs, paddingRight: spacing.xs },
-  matchStatusText: { color: colors.text, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  completed: { color: colors.accent },
-  statusDetail: { color: colors.muted, fontSize: 11 },
-  teams: { flex: 1, borderLeftWidth: 1, borderLeftColor: colors.border, paddingHorizontal: spacing.sm },
-  team: { flexDirection: 'row', alignItems: 'center', minHeight: touchTarget, gap: spacing.sm },
-  club: { flex: 1, fontSize: 15, color: colors.text, fontWeight: '600' },
-  score: { fontSize: 17, color: colors.muted, minWidth: 22, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  winner: { color: colors.text, fontWeight: '800' },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+    header: { gap: spacing.sm, paddingBottom: spacing.md },
+    headerTools: { flexDirection: 'row', alignItems: 'center' },
+    toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+    today: {
+      minHeight: touchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.md,
+      alignSelf: 'flex-start',
+      borderRadius: radius.sm,
+      backgroundColor: colors.accent,
+    },
+    todayDisabled: { backgroundColor: colors.elevated },
+    todayText: { color: colors.onAccent, fontSize: fontSize.small, fontWeight: '700' },
+    todayDisabledText: { color: colors.muted },
+    showAll: { backgroundColor: colors.tint },
+    actionText: { color: colors.accent, fontSize: fontSize.caption, fontWeight: '700' },
+    clubFilter: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingLeft: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    clubFilterName: { flexShrink: 1, paddingVertical: spacing.sm, color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
+    savedAt: { color: colors.muted, fontSize: fontSize.caption, paddingBottom: spacing.xs },
+    calendar: { backgroundColor: colors.pitch, borderRadius: radius.md, padding: spacing.xs },
+    calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    arrow: { width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
+    selectedDate: { color: colors.onPitch, textAlign: 'center', flex: 1, fontSize: fontSize.body, fontWeight: '700' },
+    dateStrip: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xxs, marginTop: spacing.xxs },
+    date: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: touchTarget,
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 2,
+      borderRadius: radius.sm,
+      paddingVertical: spacing.xs,
+    },
+    day: { color: colors.onPitchMuted, fontSize: fontSize.caption, fontWeight: '700' },
+    dateNumber: { color: colors.onPitch, fontSize: fontSize.caption, fontWeight: '700', textAlign: 'center' },
+    activeDate: { backgroundColor: colors.accent },
+    activeDateText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
+    disabled: { opacity: 0.45 },
+    count: { color: colors.text, fontSize: fontSize.small, fontWeight: '700' },
+    filter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      minHeight: touchTarget,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    activeFilter: { backgroundColor: colors.accent, borderColor: colors.accent },
+    activeFilterText: { color: colors.onAccent, fontSize: fontSize.caption, fontWeight: '700' },
+    loading: { minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+    emptyDescription: { color: colors.muted, fontSize: fontSize.body, lineHeight: 22, textAlign: 'center' },
+    separator: { height: 0 },
+    match: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.xs,
+      paddingVertical: spacing.xxs,
+    },
+    savedMatch: { backgroundColor: colors.tint, borderLeftWidth: 2, borderLeftColor: colors.accent },
+    matchStatus: { width: 62, alignItems: 'center', gap: spacing.xxs, paddingRight: spacing.xs },
+    matchStatusText: { color: colors.text, fontSize: fontSize.small, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    kickoffTime: { fontSize: fontSize.title },
+    completed: { color: colors.accent },
+    statusDetail: { color: colors.muted, fontSize: fontSize.caption },
+    teams: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border, paddingLeft: spacing.sm },
+    team: { flexDirection: 'row', alignItems: 'center', minHeight: touchTarget, gap: spacing.sm },
+    club: { flex: 1, minWidth: 0, fontSize: fontSize.small, color: colors.text, fontWeight: '600' },
+    score: { fontSize: fontSize.title, color: colors.text, fontWeight: '600', minWidth: 24, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    winner: { color: colors.text, fontWeight: '800' },
+  });
+}

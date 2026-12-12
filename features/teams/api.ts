@@ -6,6 +6,9 @@ export type Team = {
   summary: string;
   description: string;
   badgeUrl?: string;
+  stadiumImageUrl?: string;
+  teamBannerUrl?: string;
+  accentColor?: string;
   founded?: number;
   location?: string;
   nickname?: string;
@@ -21,7 +24,7 @@ export const clubProfiles = [
   ['AFC Bournemouth', 'Bournemouth', '134301', 349, 'Vitality Stadium', 'Bournemouth', 1899],
   ['Arsenal FC', 'Arsenal', '133604', 359, 'Emirates Stadium', 'London', 1886],
   ['Aston Villa FC', 'Aston Villa', '133601', 362, 'Villa Park', 'Birmingham', 1874],
-  ['Brentford FC', 'Brentford', '134355', 337, 'Brentford Community Stadium', 'London', 1889],
+  ['Brentford FC', 'Brentford', '134355', 337, 'Gtech Community Stadium', 'London', 1889],
   ['Brighton & Hove Albion FC', 'Brighton & Hove Albion', '133619', 331, 'American Express Stadium', 'Brighton', 1901],
   ['Chelsea FC', 'Chelsea', '133610', 363, 'Stamford Bridge', 'Fulham, London', 1905],
   ['Coventry City FC', 'Coventry City', '133625', 388, 'Coventry Building Society Arena', 'Coventry', 1883],
@@ -40,30 +43,104 @@ export const clubProfiles = [
   ['Tottenham Hotspur FC', 'Tottenham Hotspur', '133616', 367, 'Tottenham Hotspur Stadium', 'London', 1882],
 ] as const;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readImageUrl(value: unknown) {
+  return typeof value === 'string' && /^https:\/\/\S+$/i.test(value.trim())
+    ? value.trim()
+    : undefined;
+}
+
+function readAccentColor(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const color = value.trim();
+  return /^#?[0-9a-f]{6}$/i.test(color) ? `#${color.replace(/^#/, '')}` : undefined;
+}
+
+export function parseTeamRecord(value: unknown): Team {
+  if (!isRecord(value) || typeof value.idTeam !== 'string' || typeof value.strTeam !== 'string') {
+    throw new Error('Invalid team record');
+  }
+  const year = Number(value.intFormedYear);
+  const stadium = typeof value.strStadium === 'string' ? value.strStadium : undefined;
+  const league = typeof value.strLeague === 'string' ? value.strLeague : undefined;
+  return {
+    id: value.idTeam,
+    title: value.strTeam,
+    summary: stadium || league || 'Football club',
+    description: typeof value.strDescriptionEN === 'string' ? value.strDescriptionEN : 'Club history is unavailable.',
+    badgeUrl: typeof value.strBadge === 'string' ? value.strBadge : undefined,
+    stadiumImageUrl: readImageUrl(value.strStadiumThumb),
+    teamBannerUrl: readImageUrl(value.strTeamBanner),
+    accentColor: readAccentColor(value.strColour1),
+    founded: Number.isInteger(year) && year >= 1800 && year <= new Date().getFullYear() ? year : undefined,
+    location: typeof value.strLocation === 'string' ? value.strLocation.trim() || undefined : undefined,
+    nickname: typeof value.strKeywords === 'string' ? value.strKeywords.trim() || undefined : undefined,
+  };
+}
+
+export function mergeTeamProfile(canonical: Team, provider: Team): Team {
+  return {
+    ...canonical,
+    ...provider,
+    id: canonical.id,
+    title: canonical.title,
+    summary: canonical.summary,
+    founded: canonical.founded,
+    location: canonical.location,
+    description: provider.description === 'Club history is unavailable.'
+      ? canonical.description : provider.description,
+  };
+}
+
+export function hasCompleteTeamDetails(team: Team): boolean {
+  const description = team.description.trim();
+  return description !== ''
+    && description !== 'Club history is unavailable.'
+    && description !== getCanonicalTeamProfile(team.id)?.description;
+}
+
+export function mergeFetchedTeamDetails(previous: Team, fresh: Team): Team {
+  const merged = mergeTeamProfile(previous, {
+    ...previous,
+    ...fresh,
+    badgeUrl: fresh.badgeUrl ?? previous.badgeUrl,
+    stadiumImageUrl: fresh.stadiumImageUrl ?? previous.stadiumImageUrl,
+    teamBannerUrl: fresh.teamBannerUrl ?? previous.teamBannerUrl,
+    accentColor: fresh.accentColor ?? previous.accentColor,
+    nickname: fresh.nickname ?? previous.nickname,
+    matches: fresh.matches ?? previous.matches,
+  });
+  const isFallback = !hasCompleteTeamDetails(fresh);
+  return {
+    ...merged,
+    description: isFallback ? previous.description : fresh.description,
+  };
+}
+
+export function getCanonicalTeamProfile(id: string): Team | undefined {
+  const profile = clubProfiles.find(([, , profileId]) => profileId === id);
+  if (!profile) return undefined;
+  const [, title, profileId, , summary, location, founded] = profile;
+  return {
+    id: profileId,
+    title,
+    summary,
+    description: `${title} was founded in ${founded}. The club plays its home matches at ${summary}.`,
+    founded,
+    location,
+  };
+}
+
 async function fetchTeams(path: string, signal: AbortSignal): Promise<Team[]> {
   const response = await fetch(baseUrl + path, { signal });
   if (!response.ok) throw new Error('TheSportsDB request failed');
-
   const { teams } = await response.json();
   if (teams === null) return [];
   if (!Array.isArray(teams)) throw new Error('Unexpected team response');
-
-  return teams.map((team) => {
-    if (typeof team.idTeam !== 'string' || typeof team.strTeam !== 'string') {
-      throw new Error('Invalid team record');
-    }
-    const year = Number(team.intFormedYear);
-    return {
-      id: team.idTeam,
-      title: team.strTeam,
-      summary: team.strStadium || team.strLeague || 'Football club',
-      description: team.strDescriptionEN || 'Club history is unavailable.',
-      badgeUrl: typeof team.strBadge === 'string' ? team.strBadge : undefined,
-      founded: Number.isInteger(year) && year >= 1800 && year <= new Date().getFullYear() ? year : undefined,
-      location: typeof team.strLocation === 'string' ? team.strLocation.trim() || undefined : undefined,
-      nickname: typeof team.strKeywords === 'string' ? team.strKeywords.trim() || undefined : undefined,
-    };
-  });
+  return teams.map(parseTeamRecord);
 }
 
 export async function loadTeams(signal: AbortSignal): Promise<Team[]> {
