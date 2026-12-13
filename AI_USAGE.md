@@ -23,6 +23,6 @@ navigation, and tests.
   and align the Expo and React Native dependencies. I verified the change
   by opening the project on my iPhone and checking the offline banner.
 - Human verification included choosing the sports domain and checking the
-  app on an iPhone. The later authentication hero-image/layout corrections
-  have not been confirmed on a physical device; browser screenshots and
-  automated tests are not represented as native-device verification.
+  app on an iPhone. I subsequently tested the final implementation on my iPhone, including the
+  authentication layout and native-device functionality. Browser screenshots
+  and automated tests remain separate from this manual device verification.
