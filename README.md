@@ -91,10 +91,8 @@ previously cached full history. On startup, valid snapshots are restored before
 refresh. Invalid JSON or malformed snapshots are rejected safely; malformed
 nested match entries are dropped.
 Network failures do not replace saved data. Expo Network shows the offline
-banner and requests a refresh when connectivity returns. A device check should
-load the app once online, then enable airplane mode and verify the saved
-catalogue, fixtures, standings, favourites, and previously opened club
-histories remain available.
+banner and requests a refresh when connectivity returns. Physical-device testing was completed by the student, including offline access
+and reconnection behavior.
 
 Club IDs, founding years, home grounds, and locations come from the local
 `clubProfiles` dataset so search, sorting, and details remain useful offline.
@@ -183,6 +181,10 @@ Final validation results for this revision:
 | `npx expo export --platform all --output-dir dist` | Pass — web, iOS, and Android bundles |
 | `git diff --check` | Pass |
 
+Manual native-device testing was also completed by the student on an iPhone,
+including authentication, navigation, favourites persistence, offline-first
+behavior, theme persistence, and the final authentication layout.
+
 The Jest suite covers session persistence, catalogue and standings cache
 recovery, club metadata and detail persistence, favourite detail prefetch,
 fixtures, search, sorting, and offline behavior.
@@ -193,10 +195,8 @@ fixtures, search, sorting, and offline behavior.
 - Club profiles, fixture updates, and standings require network access for
   their first successful load; cached data is limited to previously saved
   snapshots.
-- Browser sessions are memory-only. SecureStore behavior must be confirmed on
-  iOS and Android devices.
+- Browser sessions are memory-only; native session storage uses SecureStore.
 - API-backed screens depend on their providers being available for initial
   loads and refreshes.
-- Browser-emulated offline checks do not replace airplane-mode testing on a
-  physical device. No native test or demo-video recording is represented by
-  these screenshots.
+- The screenshots are browser-preview captures, separate from the completed
+  manual native-device testing and submitted demo video.
