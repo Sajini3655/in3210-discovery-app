@@ -135,9 +135,9 @@ native-device evidence.
 | --- | --- |
 | <img src="docs/screenshots/favourites.jpg" alt="Saved clubs in Favourites" width="230"> | <img src="docs/screenshots/offline.jpg" alt="Offline banner and cached clubs" width="230"> |
 
-| Matchday | Dark mode |
-| --- | --- |
-| <img src="docs/screenshots/matchday.jpg" alt="Premier League matchday fixtures" width="230"> | <img src="docs/screenshots/dark-mode.jpg" alt="Touchline in dark mode" width="230"> |
+| Matchday | Dark mode | Light mode |
+| --- | --- | --- |
+| <img src="docs/screenshots/matchday.jpg" alt="Premier League matchday fixtures" width="230"> | <img src="docs/screenshots/dark-mode.jpg" alt="Touchline in dark mode" width="230"> | <img src="docs/screenshots/light-mode.jpg" alt="Touchline in light mode" width="230"> |
 
 | Standings |
 | --- |
